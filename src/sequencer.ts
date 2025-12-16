@@ -1,7 +1,7 @@
 import { AudioEngine } from './audio';
 
 // Types
-type CellType = 0 | 1 | 2; // 0: Empty, 1: Dot (Hat), 2: Cross (Snare)
+type CellType = 0 | 1 | 2; // 0: Empty, 1: Dot, 2: Cross
 
 class Traveler {
     public x: number;
@@ -11,12 +11,37 @@ class Traveler {
     public color: string;
     public flash: number = 0;
 
-    constructor(x: number, y: number, dx: number, dy: number, color: string) {
+    // Entropy
+    public life: number = 1.0;
+    public decay: number = 0.0; // 0 for immortal
+
+    constructor(x: number, y: number, dx: number, dy: number, color: string, decay: number = 0) {
         this.x = x;
         this.y = y;
         this.dx = dx;
         this.dy = dy;
         this.color = color;
+        this.decay = decay;
+    }
+}
+
+// Phase 2: Emitter
+class Emitter {
+    public x: number;
+    public y: number;
+    public dx: number;
+    public dy: number;
+    public freq: number = 8; // Ticks per spawn
+    public countdown: number = 0;
+    public decayRate: number = 0.005;
+    public active: boolean = true;
+    public color: string = '#7dcfff';
+
+    constructor(x: number, y: number, dx: number, dy: number) {
+        this.x = x;
+        this.y = y;
+        this.dx = dx;
+        this.dy = dy;
     }
 }
 
@@ -25,28 +50,24 @@ export class Sequencer {
     private width: number;
     private height: number;
 
-    // Grid
     public cols: number = 24;
     public rows: number = 16;
-
-    // Logic: Mirrored Offsets
     public offsetV: number = 4;
     public offsetH: number = 2;
-
-    // Logic: Mute Mask
-    // 0 = Off, N = Every Nth cell is MUTED
     public muteGap: number = 0;
 
     private cellSize: number = 0;
     private grid: CellType[][];
 
-    // Physics
+    // Objects
     private travelers: Traveler[] = [];
+    private emitters: Emitter[] = []; // Fixed slots
+
     public isPlaying: boolean = false;
     private timeAccumulator: number = 0;
     private tickInterval: number = 120;
+    private tickCount: number = 0;
 
-    // Deps
     private audio: AudioEngine;
 
     constructor(canvas: HTMLCanvasElement, audio: AudioEngine) {
@@ -56,6 +77,15 @@ export class Sequencer {
         this.audio = audio;
 
         this.grid = [];
+
+        // Init Emitters (2 Slots)
+        this.emitters = [
+            new Emitter(2, 2, 1, 1),
+            new Emitter(21, 13, -1, -1)
+        ];
+        this.emitters[0].color = '#7dcfff'; // Blue
+        this.emitters[1].color = '#bb9af7'; // Purple
+
         this.resize(24, 16);
     }
 
@@ -68,7 +98,27 @@ export class Sequencer {
         this.cellSize = Math.min(cellW, cellH);
 
         this.createGrid();
-        this.resetTravelers();
+        this.travelers = []; // Clear old travelers on resize
+    }
+
+    // Emitter Control API
+    public getEmitter(index: number) { return this.emitters[index]; }
+
+    public updateEmitter(index: number, params: {
+        x?: number, y?: number, dx?: number, dy?: number,
+        freq?: number, decay?: number
+    }) {
+        const e = this.emitters[index];
+        if (!e) return;
+
+        console.log('SEQ: Update Emitter', index, params);
+
+        if (params.x !== undefined) e.x = Math.max(0, Math.min(this.cols - 1, params.x));
+        if (params.y !== undefined) e.y = Math.max(0, Math.min(this.rows - 1, params.y));
+        if (params.dx !== undefined) e.dx = params.dx;
+        if (params.dy !== undefined) e.dy = params.dy;
+        if (params.freq !== undefined) e.freq = params.freq;
+        if (params.decay !== undefined) e.decayRate = params.decay;
     }
 
     public setOffsets(v: number, h: number) {
@@ -77,18 +127,14 @@ export class Sequencer {
         this.initPattern();
     }
 
-    public setMuteGap(val: number) {
-        this.muteGap = val; // 1 means mute ALL? Maybe 1 should be forbidden in UI.
-        // 0 = Off. 2 = Mute every 2nd.
-    }
+    public setMuteGap(val: number) { this.muteGap = val; }
+    public setSpeed(ms: number) { this.tickInterval = ms; }
 
     private createGrid() {
         this.grid = [];
         for (let i = 0; i < this.cols; i++) {
             this.grid[i] = [];
-            for (let j = 0; j < this.rows; j++) {
-                this.grid[i][j] = 0;
-            }
+            for (let j = 0; j < this.rows; j++) this.grid[i][j] = 0;
         }
         this.initPattern();
         this.fillGrid();
@@ -100,14 +146,12 @@ export class Sequencer {
                 if (this.grid[i][j] === 2) this.grid[i][j] = 0;
             }
         }
-
         const v1 = this.offsetV;
         const v2 = this.cols - 1 - this.offsetV;
         for (let j = 0; j < this.rows; j++) {
             this.grid[v1][j] = 2;
             this.grid[v2][j] = 2;
         }
-
         const h1 = this.offsetH;
         const h2 = this.rows - 1 - this.offsetH;
         for (let i = 0; i < this.cols; i++) {
@@ -116,17 +160,16 @@ export class Sequencer {
         }
     }
 
-    public resetTravelers() {
-        this.travelers = [
-            new Traveler(1, 1, 1, 1, '#f7768e'),
-            new Traveler(this.cols - 2, 1, -1, 1, '#7aa2f7')
-        ];
-    }
-
     public clearGrid() {
         for (let i = 0; i < this.cols; i++) {
             for (let j = 0; j < this.rows; j++) this.grid[i][j] = 0;
         }
+    }
+
+    // NEW: "Reset All" (Kill travelers + Clear Grid)
+    public resetSystem() {
+        this.clearGrid();
+        this.travelers = [];
     }
 
     public fillGrid() {
@@ -135,10 +178,6 @@ export class Sequencer {
                 if (this.grid[i][j] === 0) this.grid[i][j] = 1;
             }
         }
-    }
-
-    public setSpeed(ms: number) {
-        this.tickInterval = ms;
     }
 
     public update(dt: number) {
@@ -152,67 +191,80 @@ export class Sequencer {
     }
 
     private tick() {
+        this.tickCount++;
         let microTimeOffset = 0;
 
+        // 1. Spawning
+        this.emitters.forEach(e => {
+            if (!e.active) return;
+            e.countdown--;
+            if (e.countdown <= 0) {
+                this.travelers.push(new Traveler(e.x, e.y, e.dx, e.dy, e.color, e.decayRate));
+                e.countdown = e.freq;
+            }
+        });
+
+        // 2. Movement & Collision
+        this.travelers = this.travelers.filter(t => t.life > 0.05);
+
         this.travelers.forEach(t => {
+            t.life -= t.decay;
+
+            // Dramatic Fade: Square the life for velocity
+            const dynamicVol = t.life * t.life;
+
             let nextX = t.x + t.dx;
             let nextY = t.y + t.dy;
             let hitWall = false;
 
-            // Boundaries
             if (nextX < 0 || nextX >= this.cols) {
                 t.dx *= -1;
                 nextX = t.x + t.dx;
-                this.audio.trigger('kick', microTimeOffset);
+                // Kick fades with Life (Squared)
+                this.audio.trigger('kick', microTimeOffset, { velocity: dynamicVol });
                 microTimeOffset += 0.005;
                 hitWall = true;
             }
             if (nextY < 0 || nextY >= this.rows) {
                 t.dy *= -1;
                 nextY = t.y + t.dy;
-                this.audio.trigger('kick', microTimeOffset);
+                // Kick fades with Life (Squared)
+                this.audio.trigger('kick', microTimeOffset, { velocity: dynamicVol });
                 microTimeOffset += 0.005;
                 hitWall = true;
             }
 
             t.x = nextX;
             t.y = nextY;
-
             if (hitWall) t.flash = 6;
 
-            // Interaction
             if (t.x >= 0 && t.x < this.cols && t.y >= 0 && t.y < this.rows) {
                 const cell = this.grid[t.x][t.y];
 
                 if (cell === 1) {
-                    // HIT DOT
-                    // Calc Mute mask
-                    // "Mute lines parallel to walls" -> Same logic as cross lines?
-                    // User said: "How many squares are being skipped... mute lines"
-                    // Simple Modulo Logic:
+                    // HIT DOT - Fades with life
                     let isMuted = false;
                     if (this.muteGap > 1) {
-                        // Check if we are ON a mute line
-                        // Horizontal Mute Lines every Gap rows?
-                        // Vertical Mute Lines every Gap cols?
-                        // Let's assume a grid of mute lines
-                        if ((t.x % this.muteGap === 0) || (t.y % this.muteGap === 0)) {
-                            isMuted = true;
-                        }
+                        if ((t.x % this.muteGap === 0) || (t.y % this.muteGap === 0)) isMuted = true;
                     }
 
                     this.audio.trigger('dot', microTimeOffset, {
                         dx: t.dx,
                         dy: t.dy,
-                        isMuted: isMuted
+                        isMuted: isMuted,
+                        velocity: dynamicVol
                     });
 
                     microTimeOffset += 0.005;
                     this.grid[t.x][t.y] = 0;
                     t.flash = 4;
                 } else if (cell === 2) {
-                    // HIT CROSS
-                    this.audio.trigger('snare', microTimeOffset);
+                    // HIT CROSS (String) - Fades with life
+                    this.audio.trigger('snare', microTimeOffset, {
+                        dx: t.dx,
+                        dy: t.dy,
+                        velocity: dynamicVol
+                    });
                     microTimeOffset += 0.005;
                     this.grid[t.x][t.y] = 0;
                     t.flash = 8;
@@ -226,40 +278,17 @@ export class Sequencer {
         const gridH = this.rows * this.cellSize;
         const offX = (this.width - gridW) / 2;
         const offY = (this.height - gridH) / 2;
-
         const rect = this.ctx.canvas.getBoundingClientRect();
-        const scaleX = this.width / rect.width;
-        const scaleY = this.height / rect.height;
-
-        const mx = (clientX - rect.left) * scaleX;
-        const my = (clientY - rect.top) * scaleY;
-
+        const mx = (clientX - rect.left) * (this.width / rect.width);
+        const my = (clientY - rect.top) * (this.height / rect.height);
         const gx = Math.floor((mx - offX) / this.cellSize);
         const gy = Math.floor((my - offY) / this.cellSize);
 
         if (gx < 0 || gx >= this.cols || gy < 0 || gy >= this.rows) return;
 
-        if (isShift) {
-            if (this.travelers[0]) {
-                const oldX = this.travelers[0].x;
-                const oldY = this.travelers[0].y;
-                // Just teleporting doesn't reset direction, which is good
-                this.travelers[0].x = gx;
-                this.travelers[0].y = gy;
-                // If it was stuck in a wall loop, maybe reset D?
-                // Nah, let them have chaos.
-            }
-            return;
-        }
-
         const current = this.grid[gx][gy];
-
-        if (btn === 'right') {
-            this.grid[gx][gy] = (current === 2) ? 0 : 2;
-        } else {
-            if (current === 1) this.grid[gx][gy] = 0;
-            else this.grid[gx][gy] = 1;
-        }
+        if (btn === 'right') this.grid[gx][gy] = (current === 2) ? 0 : 2;
+        else this.grid[gx][gy] = (current === 1) ? 0 : 1;
     }
 
     public draw() {
@@ -270,7 +299,7 @@ export class Sequencer {
             dot: '#9ece6a',
             cross: '#ff9e64',
             empty: '#24283b',
-            mute: '#2a2e45' // Slightly lighter background for mute lines?
+            mute: '#2a2e45'
         };
 
         const gridW = this.cols * this.cellSize;
@@ -283,14 +312,12 @@ export class Sequencer {
                 const cx = offX + i * this.cellSize + this.cellSize / 2;
                 const cy = offY + j * this.cellSize + this.cellSize / 2;
 
-                // Draw Mute Line Indicator (Subtle)
                 if (this.muteGap > 1 && ((i % this.muteGap === 0) || (j % this.muteGap === 0))) {
                     this.ctx.fillStyle = colors.mute;
                     this.ctx.fillRect(cx - this.cellSize / 2 + 1, cy - this.cellSize / 2 + 1, this.cellSize - 2, this.cellSize - 2);
                 }
 
                 const val = this.grid[i][j];
-
                 if (val === 1) {
                     this.ctx.fillStyle = '#ffffff';
                     this.ctx.beginPath();
@@ -315,6 +342,25 @@ export class Sequencer {
             }
         }
 
+        // Draw Emitters
+        this.emitters.forEach(e => {
+            const cx = offX + e.x * this.cellSize + this.cellSize / 2;
+            const cy = offY + e.y * this.cellSize + this.cellSize / 2;
+
+            this.ctx.strokeStyle = e.color;
+            this.ctx.lineWidth = 2;
+            this.ctx.beginPath();
+            this.ctx.arc(cx, cy, this.cellSize * 0.4, 0, Math.PI * 2);
+            this.ctx.stroke();
+
+            const s = this.cellSize * 0.4;
+            this.ctx.beginPath();
+            this.ctx.moveTo(cx, cy);
+            this.ctx.lineTo(cx + e.dx * s, cy + e.dy * s);
+            this.ctx.stroke();
+        });
+
+        // Draw Travelers
         this.travelers.forEach(t => {
             const cx = offX + t.x * this.cellSize + this.cellSize / 2;
             const cy = offY + t.y * this.cellSize + this.cellSize / 2;
@@ -322,11 +368,12 @@ export class Sequencer {
             if (t.flash > 0) {
                 this.ctx.beginPath();
                 this.ctx.arc(cx, cy, this.cellSize * 0.8, 0, Math.PI * 2);
-                this.ctx.fillStyle = `rgba(255, 255, 255, ${t.flash * 0.15})`;
+                this.ctx.fillStyle = `rgba(255, 255, 255, ${t.flash * 0.15 * t.life})`;
                 this.ctx.fill();
                 t.flash--;
             }
 
+            this.ctx.globalAlpha = Math.max(0.1, t.life);
             this.ctx.fillStyle = t.color;
             this.ctx.beginPath();
             this.ctx.arc(cx, cy, this.cellSize * 0.35, 0, Math.PI * 2);
@@ -336,6 +383,7 @@ export class Sequencer {
             this.ctx.beginPath();
             this.ctx.arc(cx, cy, this.cellSize * 0.1, 0, Math.PI * 2);
             this.ctx.fill();
+            this.ctx.globalAlpha = 1.0;
         });
     }
 }

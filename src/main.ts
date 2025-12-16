@@ -51,12 +51,56 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
          <input type="range" id="slider-offh" min="1" max="15" value="2">
       </div>
     </div>
+    
+    <!-- Emitter Control Unit -->
+    <div class="card">
+        <h2>Emitter Unit</h2>
+        <div style="display:flex; gap:8px; margin-bottom:12px;">
+            <button id="emit-sel-1" class="primary" style="flex:1; font-size:10px;">SLOT 1</button>
+            <button id="emit-sel-2" style="flex:1; font-size:10px; background:#24283b;">SLOT 2</button>
+        </div>
+        
+        <!-- Position Steppers -->
+        <div class="control-group">
+            <div class="label-row"><span>Position (X / Y)</span> <span id="val-emit-pos">2, 2</span></div>
+            <div style="display:flex; gap:4px; margin-bottom:4px;">
+                <button id="emit-x-dec" style="flex:1">-</button>
+                <div style="flex:2; text-align:center; padding-top:4px; font-size:10px; color:#565f89">X AXIS</div>
+                <button id="emit-x-inc" style="flex:1">+</button>
+            </div>
+             <div style="display:flex; gap:4px;">
+                <button id="emit-y-dec" style="flex:1">-</button>
+                <div style="flex:2; text-align:center; padding-top:4px; font-size:10px; color:#565f89">Y AXIS</div>
+                <button id="emit-y-inc" style="flex:1">+</button>
+            </div>
+        </div>
+        
+        <div class="control-group">
+             <div class="label-row"><span>Direction</span> <span id="val-emit-dir">↘</span></div>
+             <div style="display:grid; grid-template-columns: 1fr 1fr; gap:4px;">
+                <button id="dir-dr" class="dir-btn active" style="font-size:10px">↘</button>
+                <button id="dir-dl" class="dir-btn" style="font-size:10px">↙</button>
+                <button id="dir-ur" class="dir-btn" style="font-size:10px">↗</button>
+                <button id="dir-ul" class="dir-btn" style="font-size:10px">↖</button>
+             </div>
+        </div>
+
+        <div class="control-group">
+            <div class="label-row"><span>Spawn Rate</span> <span id="val-emit-freq">Med</span></div>
+            <input type="range" id="emit-freq" min="1" max="100" value="50" style="direction:LTR">
+        </div>
+        
+        <div class="control-group">
+            <div class="label-row"><span>Lifetime</span> <span id="val-emit-life">Med</span></div>
+            <input type="range" id="emit-life" min="1" max="100" value="50">
+        </div>
+    </div>
 
     <!-- Synth & Filter -->
     <div class="card">
         <h2>Synth Core</h2>
         <div class="control-group">
-            <div class="label-row"><span>Volume</span></div>
+            <div class="label-row"><span>Sine Quadrants (4x)</span></div>
             <input type="range" id="vol-synth" min="-40" max="0" value="-10">
         </div>
         <div class="control-group">
@@ -125,13 +169,12 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
     <!-- Tools -->
     <div class="card" style="border:none; background:transparent; padding:0; box-shadow:none;">
        <div style="display:flex; gap:10px;">
-         <button id="btn-clear" class="danger" style="flex:1">Clear</button>
+         <button id="btn-clear" style="flex:1">Reset All</button>
          <button id="btn-fill" style="flex:1">Fill Dots</button>
        </div>
        <div class="legend" style="margin-top: 16px; opacity: 0.6; font-size:10px;">
          <span style="color:var(--accent-color)">Right Click</span>: Toggle Barrier (Snare)<br/>
          <span style="color:#fff">Left Click</span>: Toggle Dot (Hat)<br/>
-         <span style="color:#f7768e">Shift+Click</span>: Teleport Ball
        </div>
     </div>
   </div>
@@ -235,6 +278,128 @@ function handleOffsets() {
 inputOffV.addEventListener('input', handleOffsets);
 inputOffH.addEventListener('input', handleOffsets);
 
+// --- Emitter Controls ---
+let currentEmitterIdx = 0;
+const btnEmit1 = document.getElementById('emit-sel-1')!;
+const btnEmit2 = document.getElementById('emit-sel-2')!;
+const valEmitPos = document.getElementById('val-emit-pos')!;
+const valEmitFreq = document.getElementById('val-emit-freq')!;
+const valEmitLife = document.getElementById('val-emit-life')!;
+
+const inputEmitFreq = document.getElementById('emit-freq') as HTMLInputElement;
+const inputEmitLife = document.getElementById('emit-life') as HTMLInputElement;
+
+// Direction Buttons
+const dirs = ['dr', 'dl', 'ur', 'ul'];
+const dirBtns = dirs.map(d => document.getElementById('dir-' + d)!);
+
+function updateEmitterUI() {
+    const e = seq.getEmitter(currentEmitterIdx);
+    if (!e) return;
+
+    // Select Button Active State
+    if (currentEmitterIdx === 0) {
+        btnEmit1.classList.add('primary'); btnEmit1.style.background = '#7dcfff'; btnEmit1.style.color = '#1a1b26';
+        btnEmit2.classList.remove('primary'); btnEmit2.style.background = '#24283b'; btnEmit2.style.color = '#fff';
+    } else {
+        btnEmit2.classList.add('primary'); btnEmit2.style.background = '#bb9af7'; btnEmit2.style.color = '#1a1b26';
+        btnEmit1.classList.remove('primary'); btnEmit1.style.background = '#24283b'; btnEmit1.style.color = '#fff';
+    }
+
+    // Values
+    valEmitPos.textContent = `${e.x}, ${e.y}`;
+    valEmitFreq.textContent = `${e.freq} ticks`;
+    valEmitLife.textContent = (e.decayRate < 0.01) ? "Long" : (e.decayRate > 0.03) ? "Short" : "Med";
+
+    // Sync Inputs (Reverse Mapping for Frequency)
+    // Range 250 ticks (Slow) to 2 ticks (Fast)
+    // v = 1 + ((256 - freq) / 254) * 99
+    const freqSlider = Math.floor(1 + ((256 - e.freq) / 254) * 99);
+    inputEmitFreq.value = freqSlider.toString();
+
+    // Life: decay -> slider (1..100)
+    // decay 0.2 (Short) -> Slider 1
+    // decay 0.001 (Long) -> Slider 100
+    const lifeSlider = Math.floor(1 + ((0.2 - e.decayRate) / 0.199) * 99);
+    inputEmitLife.value = lifeSlider.toString();
+
+    // Direction
+    dirBtns.forEach(b => b.classList.remove('active'));
+    let dIdx = 0; // DR
+    if (e.dx < 0 && e.dy > 0) dIdx = 1; // DL
+    else if (e.dx > 0 && e.dy < 0) dIdx = 2; // UR
+    else if (e.dx < 0 && e.dy < 0) dIdx = 3; // UL
+
+    const activeBtn = document.getElementById(`dir-${dirs[dIdx]}`);
+    if (activeBtn) activeBtn.classList.add('active'); // CSS for active needed
+    if (activeBtn) activeBtn.style.color = currentEmitterIdx === 0 ? '#7dcfff' : '#bb9af7';
+}
+
+btnEmit1.addEventListener('click', () => { currentEmitterIdx = 0; updateEmitterUI(); });
+btnEmit2.addEventListener('click', () => { currentEmitterIdx = 1; updateEmitterUI(); });
+
+// Position Steppers
+document.getElementById('emit-x-inc')?.addEventListener('click', () => {
+    const e = seq.getEmitter(currentEmitterIdx);
+    seq.updateEmitter(currentEmitterIdx, { x: e.x + 1 });
+    updateEmitterUI();
+});
+document.getElementById('emit-x-dec')?.addEventListener('click', () => {
+    const e = seq.getEmitter(currentEmitterIdx);
+    seq.updateEmitter(currentEmitterIdx, { x: e.x - 1 });
+    updateEmitterUI();
+});
+document.getElementById('emit-y-inc')?.addEventListener('click', () => {
+    const e = seq.getEmitter(currentEmitterIdx);
+    seq.updateEmitter(currentEmitterIdx, { y: e.y + 1 });
+    updateEmitterUI();
+});
+document.getElementById('emit-y-dec')?.addEventListener('click', () => {
+    const e = seq.getEmitter(currentEmitterIdx);
+    seq.updateEmitter(currentEmitterIdx, { y: e.y - 1 });
+    updateEmitterUI();
+});
+
+// Param Inputs
+inputEmitFreq.addEventListener('input', (e) => {
+    const v = parseInt((e.target as HTMLInputElement).value);
+
+    // Extended Range: 1 (Slow) -> 256 ticks. 100 (Fast) -> 2 ticks
+    const interval = Math.floor(256 - ((v - 1) / 99) * 254);
+
+    console.log('UI: Freq Input', v, 'Interval', interval);
+    seq.updateEmitter(currentEmitterIdx, { freq: interval });
+    // updateEmitterUI(); // REMOVED to prevent slider fighting
+});
+
+inputEmitLife.addEventListener('input', (e) => {
+    const v = parseInt((e.target as HTMLInputElement).value);
+
+    // v=1 (Short) -> 0.2 decay
+    // v=100 (Long) -> 0.001 decay
+    const decay = 0.2 - ((v - 1) / 99) * 0.199;
+
+    console.log('UI: Life Input', v, 'Decay', decay);
+    seq.updateEmitter(currentEmitterIdx, { decay: decay });
+    // updateEmitterUI(); // REMOVED to prevent slider fighting
+});
+
+// Directions
+dirBtns.forEach((btn, idx) => {
+    btn.addEventListener('click', () => {
+        // idx 0=DR(1,1), 1=DL(-1,1), 2=UR(1,-1), 3=UL(-1,-1)
+        let dx = 1, dy = 1;
+        if (idx === 1) { dx = -1; dy = 1; }
+        if (idx === 2) { dx = 1; dy = -1; }
+        if (idx === 3) { dx = -1; dy = -1; }
+        seq.updateEmitter(currentEmitterIdx, { dx, dy });
+        updateEmitterUI();
+    });
+});
+// Init UI
+updateEmitterUI();
+
+
 // --- Synth Controls ---
 const sliderMute = document.getElementById('slider-mute') as HTMLInputElement;
 sliderMute.addEventListener('input', (e) => {
@@ -282,9 +447,10 @@ document.getElementById('vol-hat')?.addEventListener('input', (e) =>
     audio.setVolume('hat', parseInt((e.target as HTMLInputElement).value)));
 
 // 5. Tools
+// UPDATED: Calls resetSystem()
 document.getElementById('btn-clear')?.addEventListener('click', () => {
-    seq.clearGrid();
-    sysOverlay.textContent = "GRID CLEARED";
+    seq.resetSystem(); // Kill travelers + Grid
+    sysOverlay.textContent = "SYSTEM RESET";
 });
 document.getElementById('btn-fill')?.addEventListener('click', () => {
     seq.fillGrid();

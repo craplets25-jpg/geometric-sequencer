@@ -87,7 +87,8 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 
         <div class="control-group">
             <div class="label-row"><span>Spawn Rate</span> <span id="val-emit-freq">Med</span></div>
-            <input type="range" id="emit-freq" min="1" max="100" value="50" style="direction:LTR">
+            <!-- Range set dynamically by CLOCK_RATES -->
+            <input type="range" id="emit-freq" min="0" max="10" value="5" style="direction:LTR">
         </div>
         
         <div class="control-group">
@@ -284,6 +285,17 @@ const valEmitLife = document.getElementById('val-emit-life')!;
 const inputEmitFreq = document.getElementById('emit-freq') as HTMLInputElement;
 const inputEmitLife = document.getElementById('emit-life') as HTMLInputElement;
 
+// NEW: Clock Divider Rates (Ticks @ 16n)
+// 1=16th, 2=8th, 4=4th, 16=1Bar
+const CLOCK_RATES = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64];
+const CLOCK_LABELS: { [key: number]: string } = {
+    1: '16th', 2: '8th', 3: '16th.', 4: '4th',
+    6: '4th.', 8: 'Half', 12: 'Half.', 16: '1 Bar',
+    24: '1.5 Bars', 32: '2 Bars', 48: '3 Bars', 64: '4 Bars'
+};
+// Set Slider Range Dynamically
+inputEmitFreq.max = (CLOCK_RATES.length - 1).toString();
+
 // Direction Buttons
 const dirs = ['dr', 'dl', 'ur', 'ul'];
 const dirBtns = dirs.map(d => document.getElementById('dir-' + d)!);
@@ -303,18 +315,24 @@ function updateEmitterUI() {
 
     // Values
     valEmitPos.textContent = `${e.x}, ${e.y}`;
-    valEmitFreq.textContent = `${e.freq} ticks`;
+
+    // Safe Label Lookup
+    let label = CLOCK_LABELS[e.freq];
+    if (!label) label = `${e.freq} ticks`;
+    valEmitFreq.textContent = label;
+
     valEmitLife.textContent = (e.decayRate < 0.01) ? "Long" : (e.decayRate > 0.03) ? "Short" : "Med";
 
-    // Sync Inputs (Reverse Mapping for Frequency)
-    // Range 250 ticks (Slow) to 2 ticks (Fast)
-    // v = 1 + ((256 - freq) / 254) * 99
-    const freqSlider = Math.floor(1 + ((256 - e.freq) / 254) * 99);
-    inputEmitFreq.value = freqSlider.toString();
+    // Sync Inputs: Reverse Map frequency to slider index
+    let closestIdx = 0;
+    let minDiff = 999;
+    CLOCK_RATES.forEach((r, i) => {
+        const diff = Math.abs(r - e.freq);
+        if (diff < minDiff) { minDiff = diff; closestIdx = i; }
+    });
+    inputEmitFreq.value = closestIdx.toString();
 
-    // Life: decay -> slider (1..100)
-    // decay 0.2 (Short) -> Slider 1
-    // decay 0.001 (Long) -> Slider 100
+    // Life
     const lifeSlider = Math.floor(1 + ((0.2 - e.decayRate) / 0.199) * 99);
     inputEmitLife.value = lifeSlider.toString();
 
@@ -357,21 +375,26 @@ document.getElementById('emit-y-dec')?.addEventListener('click', () => {
 
 // Param Inputs
 inputEmitFreq.addEventListener('input', (e) => {
-    const v = parseInt((e.target as HTMLInputElement).value);
+    const idx = parseInt((e.target as HTMLInputElement).value);
+    // Map index to Rate
+    const interval = CLOCK_RATES[idx];
 
-    // Extended Range: 1 (Slow) -> 256 ticks. 100 (Fast) -> 2 ticks
-    const interval = Math.floor(256 - ((v - 1) / 99) * 254);
+    // Direct UI Update (No Fighting)
+    let label = CLOCK_LABELS[interval];
+    if (!label) label = `${interval} ticks`;
+    valEmitFreq.textContent = label;
 
-    console.log('UI: Freq Input', v, 'Interval', interval);
+    console.log('UI: Freq Input', idx, 'Interval', interval);
     seq.updateEmitter(currentEmitterIdx, { freq: interval });
 });
 
 inputEmitLife.addEventListener('input', (e) => {
     const v = parseInt((e.target as HTMLInputElement).value);
 
-    // v=1 (Short) -> 0.2 decay
-    // v=100 (Long) -> 0.001 decay
     const decay = 0.2 - ((v - 1) / 99) * 0.199;
+
+    // Direct UI Update (No Fighting)
+    valEmitLife.textContent = (decay < 0.01) ? "Long" : (decay > 0.03) ? "Short" : "Med";
 
     console.log('UI: Life Input', v, 'Decay', decay);
     seq.updateEmitter(currentEmitterIdx, { decay: decay });

@@ -48,13 +48,11 @@ export class Sequencer {
 
         this.cellSize = this.width / this.cols;
         this.grid = [];
-        this.createGrid(); // Initialize grid
-
+        this.createGrid();
         this.resetTravelers();
     }
 
     private createGrid() {
-        // Initialize empty
         this.grid = [];
         for (let i = 0; i < this.cols; i++) {
             this.grid[i] = [];
@@ -67,7 +65,6 @@ export class Sequencer {
     }
 
     private initPattern() {
-        // Create the cross pattern (every 4th cell)
         for (let i = 3; i < this.cols; i += 4) {
             for (let j = 0; j < this.rows; j++) this.grid[i][j] = 2;
         }
@@ -78,8 +75,8 @@ export class Sequencer {
 
     public resetTravelers() {
         this.travelers = [
-            new Traveler(2, 2, 1, 1, '#f7768e'), // Red
-            new Traveler(this.cols - 3, 2, -1, 1, '#7aa2f7') // Blue
+            new Traveler(2, 2, 1, 1, '#f7768e'),
+            new Traveler(this.cols - 3, 2, -1, 1, '#7aa2f7')
         ];
         this.isPlaying = false;
     }
@@ -93,7 +90,6 @@ export class Sequencer {
     public fillGrid() {
         for (let i = 0; i < this.cols; i++) {
             for (let j = 0; j < this.rows; j++) {
-                // Fill empty spots with dots, leave crosses alone
                 if (this.grid[i][j] === 0) this.grid[i][j] = 1;
             }
         }
@@ -114,23 +110,26 @@ export class Sequencer {
     }
 
     private tick() {
+        let microTimeOffset = 0;
+
         this.travelers.forEach(t => {
             let nextX = t.x + t.dx;
             let nextY = t.y + t.dy;
             let hitWall = false;
 
             // Boundaries (Kick)
-            // Wall Hit Logic: BOUNCE
             if (nextX < 0 || nextX >= this.cols) {
                 t.dx *= -1;
                 nextX = t.x + t.dx;
-                this.audio.trigger('kick');
+                this.audio.trigger('kick', microTimeOffset);
+                microTimeOffset += 0.005;
                 hitWall = true;
             }
             if (nextY < 0 || nextY >= this.rows) {
                 t.dy *= -1;
                 nextY = t.y + t.dy;
-                this.audio.trigger('kick');
+                this.audio.trigger('kick', microTimeOffset);
+                microTimeOffset += 0.005;
                 hitWall = true;
             }
 
@@ -140,19 +139,18 @@ export class Sequencer {
 
             if (hitWall) t.flash = 6;
 
-            // Grid Interaction
-            // Check bounds again just in case (though wall logic should catch it)
+            // Interaction
             if (t.x >= 0 && t.x < this.cols && t.y >= 0 && t.y < this.rows) {
                 const cell = this.grid[t.x][t.y];
 
                 if (cell === 1) {
-                    // HIT DOT: Play Hat, Consume Dot
-                    this.audio.trigger('hat');
+                    this.audio.trigger('hat', microTimeOffset);
+                    microTimeOffset += 0.005;
                     this.grid[t.x][t.y] = 0;
                     t.flash = 4;
                 } else if (cell === 2) {
-                    // HIT CROSS: Play Snare, Pass Through (Do not consume, Do not bounce additionaly)
-                    this.audio.trigger('snare');
+                    this.audio.trigger('snare', microTimeOffset);
+                    microTimeOffset += 0.005;
                     t.flash = 8;
                 }
             }
@@ -170,7 +168,6 @@ export class Sequencer {
         if (gx < 0 || gx >= this.cols || gy < 0 || gy >= this.rows) return;
 
         if (isShift) {
-            // Teleport Red Ball (Index 0)
             if (this.travelers[0]) {
                 this.travelers[0].x = gx;
                 this.travelers[0].y = gy;
@@ -183,27 +180,21 @@ export class Sequencer {
         const current = this.grid[gx][gy];
 
         if (btn === 'right') {
-            // Toggle Cross (2)
-            // If it's a cross, remove it. If it's anything else, make it a cross.
             this.grid[gx][gy] = (current === 2) ? 0 : 2;
         } else {
-            // Toggle Dot (1)
-            // If it's a dot, remove it. If it's empty, make it a dot. If it's a cross, make it a dot (overwrite).
             if (current === 1) this.grid[gx][gy] = 0;
             else this.grid[gx][gy] = 1;
         }
     }
 
     public draw() {
-        // Clear Background
-        this.ctx.fillStyle = '#1a1b26'; // Tokyo Night Dark
+        this.ctx.fillStyle = '#1a1b26';
         this.ctx.fillRect(0, 0, this.width, this.height);
 
-        // Grid Colors
         const colors = {
-            dot: '#9ece6a',    // Greenish for dots
-            cross: '#ff9e64',  // Orange for crosses
-            empty: '#24283b'   // Faint grid lines
+            dot: '#9ece6a',
+            cross: '#ff9e64',
+            empty: '#24283b'
         };
 
         for (let i = 0; i < this.cols; i++) {
@@ -212,12 +203,12 @@ export class Sequencer {
                 const cy = j * this.cellSize + this.cellSize / 2;
                 const val = this.grid[i][j];
 
-                if (val === 1) { // Dot
-                    this.ctx.fillStyle = '#ffffff'; // White dots for high contrast
+                if (val === 1) {
+                    this.ctx.fillStyle = '#ffffff';
                     this.ctx.beginPath();
                     this.ctx.arc(cx, cy, this.cellSize * 0.15, 0, Math.PI * 2);
                     this.ctx.fill();
-                } else if (val === 2) { // Cross
+                } else if (val === 2) {
                     this.ctx.strokeStyle = colors.cross;
                     this.ctx.lineWidth = 3;
                     this.ctx.beginPath();
@@ -227,7 +218,7 @@ export class Sequencer {
                     this.ctx.moveTo(cx + s, cy - s);
                     this.ctx.lineTo(cx - s, cy + s);
                     this.ctx.stroke();
-                } else { // Empty guide
+                } else {
                     this.ctx.fillStyle = colors.empty;
                     this.ctx.beginPath();
                     this.ctx.arc(cx, cy, 2, 0, Math.PI * 2);
@@ -236,12 +227,10 @@ export class Sequencer {
             }
         }
 
-        // Draw Travelers
         this.travelers.forEach(t => {
             const cx = t.x * this.cellSize + this.cellSize / 2;
             const cy = t.y * this.cellSize + this.cellSize / 2;
 
-            // Flash Ring (Visual Feedback)
             if (t.flash > 0) {
                 this.ctx.beginPath();
                 this.ctx.arc(cx, cy, this.cellSize * 0.8, 0, Math.PI * 2);
@@ -250,13 +239,11 @@ export class Sequencer {
                 t.flash--;
             }
 
-            // Ball Body
             this.ctx.fillStyle = t.color;
             this.ctx.beginPath();
             this.ctx.arc(cx, cy, this.cellSize * 0.35, 0, Math.PI * 2);
             this.ctx.fill();
 
-            // Ball Core
             this.ctx.fillStyle = '#fff';
             this.ctx.beginPath();
             this.ctx.arc(cx, cy, this.cellSize * 0.1, 0, Math.PI * 2);

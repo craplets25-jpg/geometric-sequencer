@@ -52,10 +52,10 @@ export class AudioEngine {
         console.log("Audio Engine Ready");
     }
 
-    trigger(type: 'kick' | 'snare' | 'hat') {
+    trigger(type: 'kick' | 'snare' | 'hat', timeOffset: number = 0) {
         if (!this.isReady) return;
 
-        const now = Tone.now();
+        const now = Tone.now() + timeOffset;
 
         switch (type) {
             case 'kick':
@@ -71,9 +71,6 @@ export class AudioEngine {
                 this.hatSynth.triggerAttackRelease(note, "32n", now);
                 break;
         }
-
-        // FUTURE: Dispatch MIDI event here
-        // window.dispatchEvent(new CustomEvent('midi-note', { detail: { type } }));
     }
 
     setVolume(type: 'kick' | 'snare' | 'hat', db: number) {

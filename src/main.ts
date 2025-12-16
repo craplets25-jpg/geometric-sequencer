@@ -5,29 +5,46 @@ import { Sequencer } from './sequencer';
 // Setup DOM
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <div class="sidebar">
-    <div class="card">
-      <h2>Geometric Audio</h2>
-      <button id="audio-start" class="primary">Start Audio Engine</button>
-      <div class="legend" style="margin-top: 10px;">
-        <span style="color:red">●</span> Kick (Walls)<br/>
-        <span style="color:orange">✕</span> Snare (Cross)<br/>
-        <span style="color:white">●</span> Hat (Dot)
-      </div>
+    
+    <!-- Power / Transport -->
+    <div class="card p-0">
+       <div class="power-switch">
+          <div style="display:flex; align-items:center; gap:8px">
+             <div id="led-power" class="led"></div>
+             <span style="font-size:10px; font-weight:bold; color:#fff">POWER</span>
+          </div>
+          <button id="btn-power" class="switch-btn">I / O</button>
+       </div>
+       <div style="padding: 10px; display:flex; gap:10px;">
+          <button id="play-btn" style="flex:1">Running</button>
+       </div>
     </div>
 
+    <!-- Grid Layout Controls -->
     <div class="card">
-      <h2>Transport</h2>
-      <button id="play-btn">Play / Pause</button>
-      
-      <div class="control-group" style="margin-top: 20px;">
+      <h2>Grid Layout</h2>
+      <div class="control-group">
         <div class="label-row">
-            <span>Speed</span> <span id="val-speed" class="value">120ms</span>
+            <span>Width</span> <span id="val-cols">24</span>
         </div>
-        <input type="range" id="slider-speed" min="50" max="300" value="120" style="direction: RTL">
+        <input type="range" id="slider-cols" min="8" max="32" value="24">
+      </div>
+      <div class="control-group">
+        <div class="label-row">
+            <span>Height</span> <span id="val-rows">16</span>
+        </div>
+        <input type="range" id="slider-rows" min="8" max="32" value="16">
+      </div>
+      <div class="control-group">
+         <div class="label-row">
+            <span>Snare Density</span> <span id="val-spacing">4</span>
+         </div>
+         <input type="range" id="slider-spacing" min="2" max="10" value="4">
       </div>
     </div>
 
-     <div class="card">
+    <!-- Mixer -->
+    <div class="card">
        <h2>Mixer</h2>
        <div class="control-group">
           <div class="label-row"><span>Kick</span></div>
@@ -38,32 +55,33 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
           <input type="range" id="vol-snare" min="-40" max="0" value="-8">
        </div>
        <div class="control-group">
-          <div class="label-row"><span>Hats</span></div>
+          <div class="label-row"><span>Hat</span></div>
           <input type="range" id="vol-hat" min="-40" max="0" value="-12">
        </div>
-       <div class="control-group">
-          <div class="label-row"><span>Reverb</span></div>
-          <input type="range" id="vol-reverb" min="0" max="100" value="20">
+        <div class="control-group">
+          <div class="label-row"><span>Speed</span> <span id="val-speed">120ms</span></div>
+          <input type="range" id="slider-speed" min="50" max="300" value="120" style="direction: RTL">
        </div>
     </div>
     
-    <div class="card">
-       <h2>Tools</h2>
-       <div class="btn-row">
-         <button id="btn-clear" class="danger">Clear</button>
-         <button id="btn-fill">Fill</button>
+    <!-- Tools -->
+    <div class="card" style="border:none; background:transparent; padding:0; box-shadow:none;">
+       <div style="display:flex; gap:10px;">
+         <button id="btn-clear" class="danger" style="flex:1">Clear</button>
+         <button id="btn-fill" style="flex:1">Fill Dots</button>
        </div>
-       <div class="legend" style="margin-top: 10px;">
-         <span class="key">Left Click</span>: Dot<br/>
-         <span class="key">Right Click</span>: Cross<br/>
-         <span class="key">Shift + Click</span>: Move Ball
+       <div class="legend" style="margin-top: 16px; opacity: 0.6; font-size:10px;">
+         <span style="color:var(--accent-color)">Right Click</span>: Toggle Barrier (Snare)<br/>
+         <span style="color:#fff">Left Click</span>: Toggle Dot (Hat)<br/>
+         <span style="color:#f7768e">Shift+Click</span>: Teleport Ball
        </div>
     </div>
   </div>
 
+  <!-- The "Screen" -->
   <div class="canvas-wrapper">
     <canvas id="main-canvas" width="960" height="640"></canvas>
-    <div class="overlay">Tokyo Night Sequencer v2.0</div>
+    <div class="overlay">SYSTEM: READY</div>
   </div>
 `;
 
@@ -71,6 +89,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 const canvas = document.getElementById('main-canvas') as HTMLCanvasElement;
 const audio = new AudioEngine();
 const seq = new Sequencer(canvas, audio);
+const sysOverlay = document.querySelector('.overlay')!;
 
 // Loop
 let lastTime = 0;
@@ -85,31 +104,79 @@ function loop(time: number) {
 }
 requestAnimationFrame(loop);
 
-// Event Listeners
-const btnStart = document.getElementById('audio-start') as HTMLButtonElement;
-const btnPlay = document.getElementById('play-btn') as HTMLButtonElement;
+// --- Event Listeners ---
 
-btnStart.addEventListener('click', async () => {
-    await audio.init();
-    btnStart.textContent = "Audio Active";
-    btnStart.classList.add('active');
-    btnStart.classList.remove('primary');
+// 1. Power Switch
+const btnPower = document.getElementById('btn-power')!;
+const ledPower = document.getElementById('led-power')!;
+let isPowered = false;
+
+btnPower.addEventListener('click', async () => {
+    if (!isPowered) {
+        await audio.init();
+        isPowered = true;
+        ledPower.classList.add('on');
+        sysOverlay.textContent = "AUDIO ENGINE: ONLINE";
+    } else {
+        // Ideally we would suspend context, but for now just visual
+        // Tone.context.suspend(); 
+        isPowered = false;
+        ledPower.classList.remove('on');
+        sysOverlay.textContent = "AUDIO ENGINE: OFFLINE";
+        seq.isPlaying = false; // Auto stop
+        updatePlayBtn();
+    }
 });
 
+// 2. Transport
+const btnPlay = document.getElementById('play-btn')!;
+function updatePlayBtn() {
+    btnPlay.textContent = seq.isPlaying ? "STOP SEQUENCER" : "RUN SEQUENCER";
+    btnPlay.style.color = seq.isPlaying ? "#f7768e" : "#a9b1d6";
+}
 btnPlay.addEventListener('click', () => {
+    if (!isPowered) {
+        sysOverlay.textContent = "ERROR: POWER REQUIRED";
+        return;
+    }
     seq.isPlaying = !seq.isPlaying;
-    btnPlay.textContent = seq.isPlaying ? "STOP" : "PLAY";
-    btnPlay.classList.toggle('active');
+    updatePlayBtn();
+    sysOverlay.textContent = seq.isPlaying ? "STATUS: RUNNING" : "STATUS: PAUSED";
 });
 
-// Knobs
+// 3. Grid Controls
+const inputCols = document.getElementById('slider-cols') as HTMLInputElement;
+const inputRows = document.getElementById('slider-rows') as HTMLInputElement;
+const valCols = document.getElementById('val-cols')!;
+const valRows = document.getElementById('val-rows')!;
+
+function handleResize() {
+    const c = parseInt(inputCols.value);
+    const r = parseInt(inputRows.value);
+    valCols.textContent = c.toString();
+    valRows.textContent = r.toString();
+    seq.resize(c, r);
+}
+
+inputCols.addEventListener('input', handleResize);
+inputRows.addEventListener('input', handleResize);
+
+const inputSpacing = document.getElementById('slider-spacing') as HTMLInputElement;
+const valSpacing = document.getElementById('val-spacing')!;
+inputSpacing.addEventListener('input', (e) => {
+    const v = parseInt((e.target as HTMLInputElement).value);
+    valSpacing.textContent = v.toString();
+    seq.setCrossSpacing(v);
+});
+
+
+// 4. Mixer & Speed
 document.getElementById('slider-speed')?.addEventListener('input', (e) => {
     const v = parseInt((e.target as HTMLInputElement).value);
     document.getElementById('val-speed')!.textContent = v + 'ms';
     seq.setSpeed(v);
 });
 
-// Mixer
 document.getElementById('vol-kick')?.addEventListener('input', (e) =>
     audio.setVolume('kick', parseInt((e.target as HTMLInputElement).value)));
 
@@ -119,18 +186,20 @@ document.getElementById('vol-snare')?.addEventListener('input', (e) =>
 document.getElementById('vol-hat')?.addEventListener('input', (e) =>
     audio.setVolume('hat', parseInt((e.target as HTMLInputElement).value)));
 
-document.getElementById('vol-reverb')?.addEventListener('input', (e) =>
-    audio.setReverb(parseInt((e.target as HTMLInputElement).value) / 100));
+// 5. Tools
+document.getElementById('btn-clear')?.addEventListener('click', () => {
+    seq.clearGrid();
+    sysOverlay.textContent = "GRID CLEARED";
+});
+document.getElementById('btn-fill')?.addEventListener('click', () => {
+    seq.fillGrid();
+    sysOverlay.textContent = "GRID FILLED";
+});
 
-// Tools
-document.getElementById('btn-clear')?.addEventListener('click', () => seq.clearGrid());
-document.getElementById('btn-fill')?.addEventListener('click', () => seq.fillGrid());
-
-// Canvas Inputs
+// 6. Canvas Interaction
 canvas.addEventListener('mousedown', (e) => {
     e.preventDefault();
     const btn = e.button === 2 ? 'right' : 'left';
     seq.clickGrid(e.clientX, e.clientY, btn, e.shiftKey);
 });
-
 canvas.addEventListener('contextmenu', e => e.preventDefault());

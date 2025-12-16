@@ -28,6 +28,7 @@ export class Sequencer {
     // Grid
     public cols: number = 24;
     public rows: number = 16;
+    public crossSpacing: number = 4;
     private cellSize: number = 0;
     private grid: CellType[][];
 
@@ -46,10 +47,27 @@ export class Sequencer {
         this.height = canvas.height;
         this.audio = audio;
 
-        this.cellSize = this.width / this.cols;
         this.grid = [];
+        this.resize(24, 16);
+    }
+
+    public resize(cols: number, rows: number) {
+        this.cols = Math.max(8, Math.min(32, cols));
+        this.rows = Math.max(8, Math.min(32, rows));
+
+        // Recalculate cell size to fit the canvas (keep square cells, centered)
+        // We find the limiting dimension
+        const cellW = this.width / this.cols;
+        const cellH = this.height / this.rows;
+        this.cellSize = Math.min(cellW, cellH);
+
         this.createGrid();
         this.resetTravelers();
+    }
+
+    public setCrossSpacing(val: number) {
+        this.crossSpacing = Math.max(2, Math.min(16, val));
+        this.initPattern(); // Regenerate pattern
     }
 
     private createGrid() {
@@ -60,25 +78,34 @@ export class Sequencer {
                 this.grid[i][j] = 0;
             }
         }
-        this.fillGrid();
         this.initPattern();
+        this.fillGrid();
     }
 
     private initPattern() {
-        for (let i = 3; i < this.cols; i += 4) {
-            for (let j = 0; j < this.rows; j++) this.grid[i][j] = 2;
+        const s = this.crossSpacing;
+
+        // Horizontal Lines
+        for (let j = s - 1; j < this.rows; j += s) {
+            for (let i = 0; i < this.cols; i++) {
+                if (this.grid[i][j] !== 1) this.grid[i][j] = 2;
+            }
         }
-        for (let j = 3; j < this.rows; j += 4) {
-            for (let i = 0; i < this.cols; i++) this.grid[i][j] = 2;
+
+        // Vertical Lines
+        for (let i = s - 1; i < this.cols; i += s) {
+            for (let j = 0; j < this.rows; j++) {
+                if (this.grid[i][j] !== 1) this.grid[i][j] = 2;
+            }
         }
     }
 
     public resetTravelers() {
+        // Reset to corners based on new dimensions
         this.travelers = [
-            new Traveler(2, 2, 1, 1, '#f7768e'),
-            new Traveler(this.cols - 3, 2, -1, 1, '#7aa2f7')
+            new Traveler(1, 1, 1, 1, '#f7768e'),
+            new Traveler(this.cols - 2, 1, -1, 1, '#7aa2f7')
         ];
-        this.isPlaying = false;
     }
 
     public clearGrid() {
@@ -144,13 +171,16 @@ export class Sequencer {
                 const cell = this.grid[t.x][t.y];
 
                 if (cell === 1) {
+                    // HIT DOT
                     this.audio.trigger('hat', microTimeOffset);
                     microTimeOffset += 0.005;
                     this.grid[t.x][t.y] = 0;
                     t.flash = 4;
                 } else if (cell === 2) {
+                    // HIT CROSS - Consumable
                     this.audio.trigger('snare', microTimeOffset);
                     microTimeOffset += 0.005;
+                    this.grid[t.x][t.y] = 0; // Remove!
                     t.flash = 8;
                 }
             }
@@ -158,12 +188,21 @@ export class Sequencer {
     }
 
     public clickGrid(clientX: number, clientY: number, btn: 'left' | 'right', isShift: boolean) {
+        // Calculate offsets to center the grid
+        const gridW = this.cols * this.cellSize;
+        const gridH = this.rows * this.cellSize;
+        const offX = (this.width - gridW) / 2;
+        const offY = (this.height - gridH) / 2;
+
         const rect = this.ctx.canvas.getBoundingClientRect();
         const scaleX = this.width / rect.width;
         const scaleY = this.height / rect.height;
 
-        const gx = Math.floor((clientX - rect.left) * scaleX / this.cellSize);
-        const gy = Math.floor((clientY - rect.top) * scaleY / this.cellSize);
+        const mx = (clientX - rect.left) * scaleX;
+        const my = (clientY - rect.top) * scaleY;
+
+        const gx = Math.floor((mx - offX) / this.cellSize);
+        const gy = Math.floor((my - offY) / this.cellSize);
 
         if (gx < 0 || gx >= this.cols || gy < 0 || gy >= this.rows) return;
 
@@ -197,10 +236,16 @@ export class Sequencer {
             empty: '#24283b'
         };
 
+        // Center the grid
+        const gridW = this.cols * this.cellSize;
+        const gridH = this.rows * this.cellSize;
+        const offX = (this.width - gridW) / 2;
+        const offY = (this.height - gridH) / 2;
+
         for (let i = 0; i < this.cols; i++) {
             for (let j = 0; j < this.rows; j++) {
-                const cx = i * this.cellSize + this.cellSize / 2;
-                const cy = j * this.cellSize + this.cellSize / 2;
+                const cx = offX + i * this.cellSize + this.cellSize / 2;
+                const cy = offY + j * this.cellSize + this.cellSize / 2;
                 const val = this.grid[i][j];
 
                 if (val === 1) {
@@ -228,8 +273,8 @@ export class Sequencer {
         }
 
         this.travelers.forEach(t => {
-            const cx = t.x * this.cellSize + this.cellSize / 2;
-            const cy = t.y * this.cellSize + this.cellSize / 2;
+            const cx = offX + t.x * this.cellSize + this.cellSize / 2;
+            const cy = offY + t.y * this.cellSize + this.cellSize / 2;
 
             if (t.flash > 0) {
                 this.ctx.beginPath();

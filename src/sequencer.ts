@@ -28,7 +28,15 @@ export class Sequencer {
     // Grid
     public cols: number = 24;
     public rows: number = 16;
-    public crossSpacing: number = 4;
+
+    // Logic: Mirrored Offsets
+    public offsetV: number = 4;
+    public offsetH: number = 2;
+
+    // Logic: Mute Mask
+    // 0 = Off, N = Every Nth cell is MUTED
+    public muteGap: number = 0;
+
     private cellSize: number = 0;
     private grid: CellType[][];
 
@@ -55,8 +63,6 @@ export class Sequencer {
         this.cols = Math.max(8, Math.min(32, cols));
         this.rows = Math.max(8, Math.min(32, rows));
 
-        // Recalculate cell size to fit the canvas (keep square cells, centered)
-        // We find the limiting dimension
         const cellW = this.width / this.cols;
         const cellH = this.height / this.rows;
         this.cellSize = Math.min(cellW, cellH);
@@ -65,9 +71,15 @@ export class Sequencer {
         this.resetTravelers();
     }
 
-    public setCrossSpacing(val: number) {
-        this.crossSpacing = Math.max(2, Math.min(16, val));
-        this.initPattern(); // Regenerate pattern
+    public setOffsets(v: number, h: number) {
+        this.offsetV = Math.max(1, Math.min(Math.floor(this.cols / 2) - 1, v));
+        this.offsetH = Math.max(1, Math.min(Math.floor(this.rows / 2) - 1, h));
+        this.initPattern();
+    }
+
+    public setMuteGap(val: number) {
+        this.muteGap = val; // 1 means mute ALL? Maybe 1 should be forbidden in UI.
+        // 0 = Off. 2 = Mute every 2nd.
     }
 
     private createGrid() {
@@ -83,25 +95,28 @@ export class Sequencer {
     }
 
     private initPattern() {
-        const s = this.crossSpacing;
-
-        // Horizontal Lines
-        for (let j = s - 1; j < this.rows; j += s) {
-            for (let i = 0; i < this.cols; i++) {
-                if (this.grid[i][j] !== 1) this.grid[i][j] = 2;
+        for (let i = 0; i < this.cols; i++) {
+            for (let j = 0; j < this.rows; j++) {
+                if (this.grid[i][j] === 2) this.grid[i][j] = 0;
             }
         }
 
-        // Vertical Lines
-        for (let i = s - 1; i < this.cols; i += s) {
-            for (let j = 0; j < this.rows; j++) {
-                if (this.grid[i][j] !== 1) this.grid[i][j] = 2;
-            }
+        const v1 = this.offsetV;
+        const v2 = this.cols - 1 - this.offsetV;
+        for (let j = 0; j < this.rows; j++) {
+            this.grid[v1][j] = 2;
+            this.grid[v2][j] = 2;
+        }
+
+        const h1 = this.offsetH;
+        const h2 = this.rows - 1 - this.offsetH;
+        for (let i = 0; i < this.cols; i++) {
+            this.grid[i][h1] = 2;
+            this.grid[i][h2] = 2;
         }
     }
 
     public resetTravelers() {
-        // Reset to corners based on new dimensions
         this.travelers = [
             new Traveler(1, 1, 1, 1, '#f7768e'),
             new Traveler(this.cols - 2, 1, -1, 1, '#7aa2f7')
@@ -144,7 +159,7 @@ export class Sequencer {
             let nextY = t.y + t.dy;
             let hitWall = false;
 
-            // Boundaries (Kick)
+            // Boundaries
             if (nextX < 0 || nextX >= this.cols) {
                 t.dx *= -1;
                 nextX = t.x + t.dx;
@@ -160,7 +175,6 @@ export class Sequencer {
                 hitWall = true;
             }
 
-            // Update Position
             t.x = nextX;
             t.y = nextY;
 
@@ -172,15 +186,35 @@ export class Sequencer {
 
                 if (cell === 1) {
                     // HIT DOT
-                    this.audio.trigger('hat', microTimeOffset);
+                    // Calc Mute mask
+                    // "Mute lines parallel to walls" -> Same logic as cross lines?
+                    // User said: "How many squares are being skipped... mute lines"
+                    // Simple Modulo Logic:
+                    let isMuted = false;
+                    if (this.muteGap > 1) {
+                        // Check if we are ON a mute line
+                        // Horizontal Mute Lines every Gap rows?
+                        // Vertical Mute Lines every Gap cols?
+                        // Let's assume a grid of mute lines
+                        if ((t.x % this.muteGap === 0) || (t.y % this.muteGap === 0)) {
+                            isMuted = true;
+                        }
+                    }
+
+                    this.audio.trigger('dot', microTimeOffset, {
+                        dx: t.dx,
+                        dy: t.dy,
+                        isMuted: isMuted
+                    });
+
                     microTimeOffset += 0.005;
                     this.grid[t.x][t.y] = 0;
                     t.flash = 4;
                 } else if (cell === 2) {
-                    // HIT CROSS - Consumable
+                    // HIT CROSS
                     this.audio.trigger('snare', microTimeOffset);
                     microTimeOffset += 0.005;
-                    this.grid[t.x][t.y] = 0; // Remove!
+                    this.grid[t.x][t.y] = 0;
                     t.flash = 8;
                 }
             }
@@ -188,7 +222,6 @@ export class Sequencer {
     }
 
     public clickGrid(clientX: number, clientY: number, btn: 'left' | 'right', isShift: boolean) {
-        // Calculate offsets to center the grid
         const gridW = this.cols * this.cellSize;
         const gridH = this.rows * this.cellSize;
         const offX = (this.width - gridW) / 2;
@@ -208,10 +241,13 @@ export class Sequencer {
 
         if (isShift) {
             if (this.travelers[0]) {
+                const oldX = this.travelers[0].x;
+                const oldY = this.travelers[0].y;
+                // Just teleporting doesn't reset direction, which is good
                 this.travelers[0].x = gx;
                 this.travelers[0].y = gy;
-                this.travelers[0].dx = 1;
-                this.travelers[0].dy = 1;
+                // If it was stuck in a wall loop, maybe reset D?
+                // Nah, let them have chaos.
             }
             return;
         }
@@ -233,10 +269,10 @@ export class Sequencer {
         const colors = {
             dot: '#9ece6a',
             cross: '#ff9e64',
-            empty: '#24283b'
+            empty: '#24283b',
+            mute: '#2a2e45' // Slightly lighter background for mute lines?
         };
 
-        // Center the grid
         const gridW = this.cols * this.cellSize;
         const gridH = this.rows * this.cellSize;
         const offX = (this.width - gridW) / 2;
@@ -246,6 +282,13 @@ export class Sequencer {
             for (let j = 0; j < this.rows; j++) {
                 const cx = offX + i * this.cellSize + this.cellSize / 2;
                 const cy = offY + j * this.cellSize + this.cellSize / 2;
+
+                // Draw Mute Line Indicator (Subtle)
+                if (this.muteGap > 1 && ((i % this.muteGap === 0) || (j % this.muteGap === 0))) {
+                    this.ctx.fillStyle = colors.mute;
+                    this.ctx.fillRect(cx - this.cellSize / 2 + 1, cy - this.cellSize / 2 + 1, this.cellSize - 2, this.cellSize - 2);
+                }
+
                 const val = this.grid[i][j];
 
                 if (val === 1) {

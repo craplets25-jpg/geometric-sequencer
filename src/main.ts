@@ -161,8 +161,8 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
           <input type="range" id="vol-hat" min="-40" max="0" value="-12">
        </div>
         <div class="control-group">
-          <div class="label-row"><span>Speed</span> <span id="val-speed">120ms</span></div>
-          <input type="range" id="slider-speed" min="50" max="300" value="120" style="direction: RTL">
+          <div class="label-row"><span>Speed (BPM)</span> <span id="val-speed">120 BPM</span></div>
+          <input type="range" id="slider-speed" min="60" max="240" value="120" style="direction: LTR">
        </div>
     </div>
     
@@ -193,14 +193,9 @@ const seq = new Sequencer(canvas, audio);
 const sysOverlay = document.querySelector('.overlay')!;
 
 // Loop
-let lastTime = 0;
-function loop(time: number) {
-    const dt = time - lastTime;
-    lastTime = time;
-
-    seq.update(dt);
+// NEW: Visuals Loop Only (Logic is in Tone.Transport)
+function loop() {
     seq.draw();
-
     requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
@@ -224,7 +219,7 @@ btnPower.addEventListener('click', async () => {
         isPowered = false;
         ledPower.classList.remove('on');
         sysOverlay.textContent = "AUDIO ENGINE: OFFLINE";
-        seq.isPlaying = false; // Auto stop
+        if (seq.isPlaying) seq.togglePlay(); // Stop Transport
         updatePlayBtn();
     }
 });
@@ -240,7 +235,7 @@ btnPlay.addEventListener('click', () => {
         sysOverlay.textContent = "ERROR: POWER REQUIRED";
         return;
     }
-    seq.isPlaying = !seq.isPlaying;
+    seq.togglePlay(); // Calls Transport.start()
     updatePlayBtn();
     sysOverlay.textContent = seq.isPlaying ? "STATUS: RUNNING" : "STATUS: PAUSED";
 });
@@ -369,7 +364,6 @@ inputEmitFreq.addEventListener('input', (e) => {
 
     console.log('UI: Freq Input', v, 'Interval', interval);
     seq.updateEmitter(currentEmitterIdx, { freq: interval });
-    // updateEmitterUI(); // REMOVED to prevent slider fighting
 });
 
 inputEmitLife.addEventListener('input', (e) => {
@@ -381,7 +375,6 @@ inputEmitLife.addEventListener('input', (e) => {
 
     console.log('UI: Life Input', v, 'Decay', decay);
     seq.updateEmitter(currentEmitterIdx, { decay: decay });
-    // updateEmitterUI(); // REMOVED to prevent slider fighting
 });
 
 // Directions
@@ -433,8 +426,8 @@ mapInputs.forEach((id, idx) => {
 // 4. Mixer & Speed
 document.getElementById('slider-speed')?.addEventListener('input', (e) => {
     const v = parseInt((e.target as HTMLInputElement).value);
-    document.getElementById('val-speed')!.textContent = v + 'ms';
-    seq.setSpeed(v);
+    document.getElementById('val-speed')!.textContent = v + ' BPM';
+    seq.setSpeed(v); // Update BPM
 });
 
 document.getElementById('vol-kick')?.addEventListener('input', (e) =>

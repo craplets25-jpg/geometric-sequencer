@@ -1,3 +1,4 @@
+import * as Tone from 'tone';
 import { AudioEngine } from './audio';
 
 // Types
@@ -13,7 +14,13 @@ class Traveler {
 
     // Entropy
     public life: number = 1.0;
-    public decay: number = 0.0; // 0 for immortal
+    public decay: number = 0.0;
+
+    // Safety: Prevent infinite memory leaks
+    public age: number = 0;
+
+    // Feature: Impact-Based Decay
+    public hasInteracted: boolean = false;
 
     constructor(x: number, y: number, dx: number, dy: number, color: string, decay: number = 0) {
         this.x = x;
@@ -31,7 +38,7 @@ class Emitter {
     public y: number;
     public dx: number;
     public dy: number;
-    public freq: number = 8; // Ticks per spawn
+    public freq: number = 8; // Transport Ticks per spawn
     public countdown: number = 0;
     public decayRate: number = 0.005;
     public active: boolean = true;
@@ -61,12 +68,10 @@ export class Sequencer {
 
     // Objects
     private travelers: Traveler[] = [];
-    private emitters: Emitter[] = []; // Fixed slots
+    private emitters: Emitter[] = [];
 
     public isPlaying: boolean = false;
-    private timeAccumulator: number = 0;
-    private tickInterval: number = 120;
-    private tickCount: number = 0;
+    private loopId: number = -1; // Tone.Transport event ID
 
     private audio: AudioEngine;
 
@@ -83,8 +88,8 @@ export class Sequencer {
             new Emitter(2, 2, 1, 1),
             new Emitter(21, 13, -1, -1)
         ];
-        this.emitters[0].color = '#7dcfff'; // Blue
-        this.emitters[1].color = '#bb9af7'; // Purple
+        this.emitters[0].color = '#7dcfff';
+        this.emitters[1].color = '#bb9af7';
 
         this.resize(24, 16);
     }
@@ -98,7 +103,7 @@ export class Sequencer {
         this.cellSize = Math.min(cellW, cellH);
 
         this.createGrid();
-        this.travelers = []; // Clear old travelers on resize
+        this.travelers = [];
     }
 
     // Emitter Control API
@@ -128,7 +133,11 @@ export class Sequencer {
     }
 
     public setMuteGap(val: number) { this.muteGap = val; }
-    public setSpeed(ms: number) { this.tickInterval = ms; }
+
+    // Controlled by Tone.Transport now
+    public setSpeed(bpm: number) {
+        Tone.Transport.bpm.value = bpm;
+    }
 
     private createGrid() {
         this.grid = [];
@@ -166,7 +175,6 @@ export class Sequencer {
         }
     }
 
-    // NEW: "Reset All" (Kill travelers + Clear Grid)
     public resetSystem() {
         this.clearGrid();
         this.travelers = [];
@@ -180,19 +188,50 @@ export class Sequencer {
         }
     }
 
-    public update(dt: number) {
-        if (!this.isPlaying) return;
+    // --- TRANSPORT ARCHITECTURE ---
 
-        this.timeAccumulator += dt;
-        if (this.timeAccumulator >= this.tickInterval) {
-            this.tick();
-            this.timeAccumulator -= this.tickInterval;
+    public togglePlay() {
+        if (this.isPlaying) {
+            this.stop();
+        } else {
+            this.start();
         }
     }
 
-    private tick() {
-        this.tickCount++;
-        let microTimeOffset = 0;
+    public start() {
+        if (this.isPlaying) return;
+        this.isPlaying = true;
+
+        // Schedule the Loop
+        // SAFETY: Reduced to 16n (approx 8 updates/sec at 120bpm)
+        this.loopId = Tone.Transport.scheduleRepeat((time) => {
+            this.tick(time);
+        }, "16n");
+
+        Tone.Transport.start();
+    }
+
+    public stop() {
+        this.isPlaying = false;
+        Tone.Transport.stop();
+        Tone.Transport.clear(this.loopId);
+        // SAFETY: Clear travelers on stop to free memory
+        this.travelers = [];
+    }
+
+    // VISUAL ONLY RENDER
+    public draw() {
+        this.render();
+    }
+
+    // LOGIC TICK (Driven by Transport)
+    private tick(time: number) {
+
+        // SAFETY: Hard Limit on Particle Count
+        // If we exceed 150 particles, remove the oldest ones to prevent crash.
+        while (this.travelers.length > 150) {
+            this.travelers.shift();
+        }
 
         // 1. Spawning
         this.emitters.forEach(e => {
@@ -208,9 +247,20 @@ export class Sequencer {
         this.travelers = this.travelers.filter(t => t.life > 0.05);
 
         this.travelers.forEach(t => {
-            t.life -= t.decay;
+            t.age++;
+            // STRICT FAILSAFE: Kill after ~10s (400 ticks @ 16n)
+            // This prevents "Immortal" particles from accumulating infinitely.
+            if (t.age > 400) {
+                t.life = 0;
+                return;
+            }
 
-            // Dramatic Fade: Square the life for velocity
+            // CRITICAL LOGIC: Life only decreases IF it has interacted.
+            if (t.hasInteracted) {
+                t.life -= t.decay;
+            }
+
+            // Dynamics
             const dynamicVol = t.life * t.life;
 
             let nextX = t.x + t.dx;
@@ -220,17 +270,15 @@ export class Sequencer {
             if (nextX < 0 || nextX >= this.cols) {
                 t.dx *= -1;
                 nextX = t.x + t.dx;
-                // Kick fades with Life (Squared)
-                this.audio.trigger('kick', microTimeOffset, { velocity: dynamicVol });
-                microTimeOffset += 0.005;
+                // Kick - Wall does NOT trigger 'interaction' state.
+                this.audio.trigger('kick', 0, { velocity: dynamicVol });
                 hitWall = true;
             }
             if (nextY < 0 || nextY >= this.rows) {
                 t.dy *= -1;
                 nextY = t.y + t.dy;
-                // Kick fades with Life (Squared)
-                this.audio.trigger('kick', microTimeOffset, { velocity: dynamicVol });
-                microTimeOffset += 0.005;
+                // Kick
+                this.audio.trigger('kick', 0, { velocity: dynamicVol });
                 hitWall = true;
             }
 
@@ -242,30 +290,32 @@ export class Sequencer {
                 const cell = this.grid[t.x][t.y];
 
                 if (cell === 1) {
-                    // HIT DOT - Fades with life
+                    // HIT DOT - INTERACTION START
+                    t.hasInteracted = true;
+
                     let isMuted = false;
                     if (this.muteGap > 1) {
                         if ((t.x % this.muteGap === 0) || (t.y % this.muteGap === 0)) isMuted = true;
                     }
 
-                    this.audio.trigger('dot', microTimeOffset, {
+                    this.audio.trigger('dot', 0, {
                         dx: t.dx,
                         dy: t.dy,
                         isMuted: isMuted,
                         velocity: dynamicVol
                     });
 
-                    microTimeOffset += 0.005;
                     this.grid[t.x][t.y] = 0;
                     t.flash = 4;
                 } else if (cell === 2) {
-                    // HIT CROSS (String) - Fades with life
-                    this.audio.trigger('snare', microTimeOffset, {
+                    // HIT CROSS (String) - INTERACTION START
+                    t.hasInteracted = true;
+
+                    this.audio.trigger('snare', 0, {
                         dx: t.dx,
                         dy: t.dy,
                         velocity: dynamicVol
                     });
-                    microTimeOffset += 0.005;
                     this.grid[t.x][t.y] = 0;
                     t.flash = 8;
                 }
@@ -291,7 +341,7 @@ export class Sequencer {
         else this.grid[gx][gy] = (current === 1) ? 0 : 1;
     }
 
-    public draw() {
+    private render() {
         this.ctx.fillStyle = '#1a1b26';
         this.ctx.fillRect(0, 0, this.width, this.height);
 

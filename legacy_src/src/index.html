@@ -1,0 +1,628 @@
+<!DOCTYPE html >
+    <html lang="en" >
+        <head>
+        <meta charset="UTF-8" >
+            <meta name="viewport" content = "width=device-width, initial-scale=1.0" >
+                <title>Geometric Sequencer </title>
+                    < !--Import Tone.js-- >
+                        <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js" > </script>
+                            <style>
+        :root {
+    --bg - color: #2d102e; /* Deep Purple */
+    --panel - bg: #1a0a1a;
+    --accent - color: #ff9800; /* Orange */
+    --highlight - color: #ffffff;
+    --text - color: #e0e0e0;
+    --grid - bg: #3a1c31;
+    --grid - dot: #582f4d; /* Faint dot */
+}
+
+        body {
+    font - family: 'Courier New', Courier, monospace;
+    background - color: var(--bg - color);
+    color: var(--text - color);
+    margin: 0;
+    padding: 20px;
+    display: flex;
+    flex - direction: column;
+    align - items: center;
+    height: 100vh;
+    overflow: hidden;
+    user - select: none;
+}
+
+        .main - layout {
+    display: flex;
+    gap: 30px;
+    align - items: flex - start;
+    justify - content: center;
+    width: 100 %;
+    max - width: 1300px;
+    height: 100 %;
+}
+
+        /* VISUALIZER */
+        .canvas - container {
+    display: flex;
+    flex - direction: column;
+    align - items: center;
+    position: relative;
+}
+
+        canvas {
+    background - color: var(--grid - bg);
+    /* image-rendering: pixelated; Remove pixelated for smoother dots */
+    border: 4px solid #fff; /* White border like the image */
+    box - shadow: 0 0 30px rgba(0, 0, 0, 0.5);
+    cursor: crosshair;
+    border - radius: 4px;
+}
+
+        .overlay - msg {
+    margin - top: 15px;
+    font - size: 0.9rem;
+    color: #d1b6d1;
+    text - align: center;
+    background: rgba(0, 0, 0, 0.3);
+    padding: 5px 10px;
+    border - radius: 15px;
+}
+
+        /* CONTROL PANEL */
+        .controls - panel {
+    background - color: var(--panel - bg);
+    padding: 20px;
+    border - radius: 8px;
+    border - left: 4px solid var(--accent - color);
+    width: 320px;
+    max - height: 85vh;
+    overflow - y: auto;
+    display: flex;
+    flex - direction: column;
+    gap: 20px;
+    box - shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+}
+
+        .control - section {
+    background: rgba(255, 255, 255, 0.05);
+    padding: 15px;
+    border - radius: 6px;
+}
+
+        .control - section h3 {
+    margin: 0 0 15px 0;
+    font - size: 0.9rem;
+    color: var(--accent - color);
+    text - transform: uppercase;
+    letter - spacing: 2px;
+    border - bottom: 2px solid rgba(255, 255, 255, 0.1);
+    padding - bottom: 8px;
+}
+
+        .fader - group { margin - bottom: 15px; }
+        .fader - label { display: flex; justify - content: space - between; font - size: 0.8rem; margin - bottom: 6px; color: #aaa; }
+        .fader - value { color: var(--highlight - color); font - weight: bold; }
+
+input[type = range] {
+    width: 100 %;
+    -webkit - appearance: none;
+    background: transparent;
+}
+input[type = range]:: -webkit - slider - thumb {
+    -webkit - appearance: none;
+    height: 16px; width: 16px;
+    border - radius: 50 %;
+    background: var(--accent - color);
+    cursor: pointer;
+    margin - top: -6px;
+    box - shadow: 0 0 10px var(--accent - color);
+}
+input[type = range]:: -webkit - slider - runnable - track {
+    width: 100 %; height: 4px;
+    background: #555; border - radius: 2px;
+}
+
+        /* BUTTONS */
+        .btn - row { display: flex; gap: 10px; }
+        .btn {
+    flex: 1;
+    padding: 12px;
+    background: #442244;
+    color: white;
+    border: 1px solid #663366;
+    border - radius: 4px;
+    cursor: pointer;
+    font - family: inherit;
+    font - weight: bold;
+    text - transform: uppercase;
+    font - size: 0.85rem;
+    transition: all 0.2s;
+}
+        .btn:hover { background: #553355; transform: translateY(-1px); }
+        .btn:active { transform: translateY(1px); }
+        
+        .btn - primary {
+    background: var(--accent - color);
+    border - color: var(--accent - color);
+    color: #2d102e;
+}
+        .btn - primary:hover { background: #ffb74d; }
+        
+        .btn - play { background: #4ae266; border - color: #4ae266; color: #121212; }
+        .btn - play.paused { background: #e2a04a; border - color: #e2a04a; }
+
+        .btn - danger { background: #e24a4a; border - color: #e24a4a; color: white; }
+
+        .status - led {
+    display: inline - block; width: 10px; height: 10px;
+    border - radius: 50 %; background: #444; margin - right: 8px;
+}
+        .status - led.on { background: #4ae266; box - shadow: 0 0 8px #4ae266; }
+
+        .instructions {
+    font - size: 0.75rem;
+    color: #aaa;
+    line - height: 1.4;
+    background: rgba(0, 0, 0, 0.2);
+    padding: 10px;
+    border - radius: 4px;
+}
+        .key - hint { color: var(--accent - color); font - weight: bold; }
+
+</style>
+    </head>
+    < body >
+
+    <div class="main-layout" >
+
+        <div class="canvas-container" >
+            <canvas id="simCanvas" > </canvas>
+                < div class="overlay-msg" id = "statusMsg" >
+                    INITIALIZING...
+</div>
+    </div>
+
+    < div class="controls-panel" >
+
+        <div class="btn-row" >
+            <button id="audioBtn" class="btn btn-primary" >
+                <span class="status-led" id = "audioLed" > </span> Start Audio
+                    </button>
+                    </div>
+                    < button id = "playBtn" class="btn btn-play paused" > PLAY </button>
+
+                        < div class="instructions" >
+                            <div><span class="key-hint" > Left Click < /span> : Add/Remove Dot(High) </div>
+                                < div > <span class="key-hint" > Right Click < /span> : Add/Remove Cross(Snare) </div>
+                                    < div > <span class="key-hint" > Shift + Click < /span> : Move Red Ball</div >
+                                        </div>
+
+                                        < !--SECTION: MIXER-- >
+                                            <div class="control-section" >
+                                                <h3>Mixer </h3>
+
+                                                < div class="fader-group" >
+                                                    <div class="fader-label" > <span>Kick Volume(Walls) < /span></div >
+                                                        <input type="range" id = "volKick" min = "-30" max = "0" value = "-6" >
+                                                            </div>
+
+                                                            < div class="fader-group" >
+                                                                <div class="fader-label" > <span>Snare Volume(Cross) < /span></div >
+                                                                    <input type="range" id = "volSnare" min = "-30" max = "0" value = "-8" >
+                                                                        </div>
+
+                                                                        < div class="fader-group" >
+                                                                            <div class="fader-label" > <span>HiHat Volume(Dot) < /span></div >
+                                                                                <input type="range" id = "volHat" min = "-30" max = "0" value = "-12" >
+                                                                                    </div>
+                                                                                    </div>
+
+                                                                                    < !--SECTION: PHYSICS-- >
+                                                                                        <div class="control-section" >
+                                                                                            <h3>Physics </h3>
+                                                                                            < div class="fader-group" >
+                                                                                                <div class="fader-label" >
+                                                                                                    <span>Tempo(ms) < /span> <span id="valS" class="fader-value">120</span >
+                                                                                                    </div>
+                                                                                                    < input type = "range" id = "sliderS" min = "50" max = "300" value = "120" style = "direction: rtl" >
+                                                                                                        </div>
+                                                                                                        < div class="fader-group" >
+                                                                                                            <div class="fader-label" >
+                                                                                                                <span>Reverb Space < /span> <span id="valRev" class="fader-value">20%</span >
+                                                                                                                    </div>
+                                                                                                                    < input type = "range" id = "sliderRev" min = "0" max = "80" value = "20" >
+                                                                                                                        </div>
+                                                                                                                        </div>
+
+                                                                                                                        < div class="control-section" >
+                                                                                                                            <h3>Grid Tools </h3>
+                                                                                                                                < div class="btn-row" >
+                                                                                                                                    <button id="clearBtn" class="btn btn-danger" > Clear </button>
+                                                                                                                                        < button id = "fillBtn" class="btn" > Fill Dots </button>
+                                                                                                                                            </div>
+                                                                                                                                            < div class="btn-row" style = "margin-top:10px;" >
+                                                                                                                                                <button id="patternBtn" class="btn" > Add Crosses </button>
+                                                                                                                                                    </div>
+                                                                                                                                                    </div>
+
+                                                                                                                                                    </div>
+                                                                                                                                                    </div>
+
+                                                                                                                                                    <script>
+// --- CONFIG ---
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d');
+const statusMsg = document.getElementById('statusMsg');
+
+// State
+// Grid Values: 0 = Empty, 1 = Dot (White), 2 = Cross (Orange)
+let cols = 24;
+let rows = 16;
+const CANVAS_WIDTH = 960;
+const CANVAS_HEIGHT = 640;
+let cellSize = 40;
+
+let grid = [];
+let travelers = [];
+let isPlaying = false;
+
+// Timing
+let lastTime = 0;
+let tickInterval = 120;
+let nextTick = 0;
+
+// Audio State (Tone.js)
+let isAudioReady = false;
+let kickSynth = null;
+let snareSynth = null;
+let hatSynth = null;
+let reverb = null;
+let limiter = null;
+
+// --- CLASSES ---
+class Traveler {
+    constructor(x, y, dx, dy, id) {
+        this.x = x;
+        this.y = y;
+        this.dx = dx;
+        this.dy = dy;
+        this.id = id;
+        this.color = (id === 0) ? '#ff5252' : '#448aff'; // Red / Blue balls
+        this.flash = 0;
+    }
+
+    update() {
+        if (!isPlaying) return;
+
+        let nextX = this.x + this.dx;
+        let nextY = this.y + this.dy;
+        let hitWall = false;
+
+        // Wall Collisions (KICK)
+        if (nextX < 0 || nextX >= cols) {
+            this.dx *= -1;
+            nextX = this.x + this.dx;
+            triggerSound('kick');
+            hitWall = true;
+        }
+        if (nextY < 0 || nextY >= rows) {
+            this.dy *= -1;
+            nextY = this.y + this.dy;
+            triggerSound('kick');
+            hitWall = true;
+        }
+
+        this.x = nextX;
+        this.y = nextY;
+        if (hitWall) this.flash = 5;
+
+        // Grid Interaction
+        if (this.x >= 0 && this.x < cols && this.y >= 0 && this.y < rows) {
+            const cell = grid[this.x][this.y];
+
+            if (cell === 1) {
+                // HIT DOT: Play High Hat, Consume Dot
+                triggerSound('hat');
+                grid[this.x][this.y] = 0; // Consume!
+                this.flash = 3;
+            }
+            else if (cell === 2) {
+                // HIT CROSS: Play Snare, KEEP Cross
+                triggerSound('snare');
+                this.flash = 8;
+                // Do not remove cross (bumpers are permanent)
+            }
+        }
+    }
+
+    draw() {
+        const cx = this.x * cellSize + cellSize / 2;
+        const cy = this.y * cellSize + cellSize / 2;
+
+        // Glow effect on hit
+        if (this.flash > 0) {
+            ctx.beginPath();
+            ctx.arc(cx, cy, cellSize * 0.8, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255, 255, 255, ${this.flash * 0.15})`;
+            ctx.fill();
+            this.flash--;
+        }
+
+        // Ball
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(cx, cy, cellSize * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'white';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    }
+}
+
+// --- TONE.JS AUDIO ENGINE ---
+
+async function initAudio() {
+    if (isAudioReady) return;
+
+    await Tone.start();
+
+    // FX Chain
+    limiter = new Tone.Limiter(-1).toDestination();
+    reverb = new Tone.Reverb({
+        decay: 2.5,
+        preDelay: 0.01,
+        wet: 0.2
+    }).connect(limiter);
+
+    // 1. Kick (Membrane)
+    kickSynth = new Tone.MembraneSynth({
+        pitchDecay: 0.05,
+        octaves: 6,
+        oscillator: { type: 'sine' },
+        envelope: { attack: 0.001, decay: 0.4, sustain: 0.01, release: 1.4 }
+    }).connect(limiter);
+
+    // 2. Snare (Noise + Envelope)
+    snareSynth = new Tone.NoiseSynth({
+        noise: { type: 'white' },
+        envelope: { attack: 0.005, decay: 0.2, sustain: 0 }
+    }).connect(reverb); // Snare goes to reverb
+
+    // 3. HiHat (Metal/High Pitch)
+    hatSynth = new Tone.PolySynth(Tone.MetalSynth, {
+        frequency: 200,
+        envelope: { attack: 0.001, decay: 0.05, release: 0.05 },
+        harmonicity: 5.1,
+        modulationIndex: 32,
+        resonance: 4000,
+        octaves: 1.5
+    }).connect(reverb);
+
+    // Apply Volumes
+    updateVolumes();
+
+    isAudioReady = true;
+    document.getElementById('audioLed').classList.add('on');
+    document.getElementById('audioBtn').textContent = "Audio Active";
+}
+
+function updateVolumes() {
+    if (!isAudioReady) return;
+    kickSynth.volume.value = document.getElementById('volKick').value;
+    snareSynth.volume.value = document.getElementById('volSnare').value;
+    hatSynth.volume.value = document.getElementById('volHat').value;
+}
+
+function triggerSound(type) {
+    if (!isAudioReady) return;
+
+    const now = Tone.now();
+
+    if (type === 'kick') {
+        kickSynth.triggerAttackRelease("C1", "8n", now);
+    } else if (type === 'snare') {
+        snareSynth.triggerAttackRelease("8n", now);
+    } else if (type === 'hat') {
+        // Vary pitch slightly for interest
+        const notes = ["C6", "D6", "E6", "G6"];
+        const note = notes[Math.floor(Math.random() * notes.length)];
+        hatSynth.triggerAttackRelease(note, "32n", now);
+    }
+}
+
+// --- CORE FUNCTIONS ---
+function initGrid() {
+    canvas.width = CANVAS_WIDTH;
+    canvas.height = CANVAS_HEIGHT;
+    cellSize = CANVAS_WIDTH / cols;
+
+    // Initialize Empty
+    grid = [];
+    for (let i = 0; i < cols; i++) {
+        grid[i] = [];
+        for (let j = 0; j < rows; j++) grid[i][j] = 0;
+    }
+
+    // Fill with dots by default like the image
+    fillDots();
+
+    // Add some default crosses
+    addPattern();
+
+    resetPositions();
+    updatePlayBtn();
+}
+
+function fillDots() {
+    for (let i = 0; i < cols; i++) {
+        for (let j = 0; j < rows; j++) {
+            // Don't overwrite crosses
+            if (grid[i][j] === 0) grid[i][j] = 1;
+        }
+    }
+    draw();
+}
+
+function addPattern() {
+    // Add crosses in a grid-like pattern every 4 cells
+    for (let i = 3; i < cols; i += 4) {
+        for (let j = 0; j < rows; j++) {
+            grid[i][j] = 2;
+        }
+    }
+    for (let j = 3; j < rows; j += 4) {
+        for (let i = 0; i < cols; i++) {
+            grid[i][j] = 2;
+        }
+    }
+    draw();
+}
+
+function resetPositions() {
+    travelers = [];
+    // Ball 1 (Red)
+    travelers.push(new Traveler(2, 2, 1, 1, 0));
+    // Ball 2 (Blue)
+    travelers.push(new Traveler(cols - 3, 2, -1, 1, 1));
+
+    isPlaying = false;
+    updatePlayBtn();
+    draw();
+}
+
+function togglePlay() {
+    isPlaying = !isPlaying;
+    updatePlayBtn();
+}
+
+function updatePlayBtn() {
+    const btn = document.getElementById('playBtn');
+    if (isPlaying) {
+        btn.textContent = "STOP";
+        btn.classList.remove('paused');
+        statusMsg.textContent = "RUNNING...";
+    } else {
+        btn.textContent = "PLAY";
+        btn.classList.add('paused');
+        statusMsg.textContent = "PAUSED";
+    }
+}
+
+// --- MOUSE INPUT ---
+canvas.addEventListener('mousedown', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const x = Math.floor((e.clientX - rect.left) * scaleX / cellSize);
+    const y = Math.floor((e.clientY - rect.top) * scaleY / cellSize);
+
+    if (x >= 0 && x < cols && y >= 0 && y < rows) {
+        if (e.shiftKey) {
+            // Move Red Ball
+            travelers[0].x = x;
+            travelers[0].y = y;
+            travelers[0].dx = 1; travelers[0].dy = 1;
+        }
+        else if (e.button === 2 || e.ctrlKey) {
+            // RIGHT CLICK: Toggle Cross (2)
+            if (grid[x][y] === 2) grid[x][y] = 0;
+            else grid[x][y] = 2;
+        }
+        else {
+            // LEFT CLICK: Toggle Dot (1)
+            if (grid[x][y] === 1) grid[x][y] = 0;
+            else if (grid[x][y] === 0) grid[x][y] = 1;
+            else if (grid[x][y] === 2) grid[x][y] = 1; // Overwrite cross
+        }
+        draw();
+    }
+});
+
+// Prevent context menu on canvas
+canvas.addEventListener('contextmenu', event => event.preventDefault());
+
+// --- LOOP ---
+function loop(timestamp) {
+    if (isPlaying && timestamp > nextTick) {
+        travelers.forEach(t => t.update());
+        nextTick = timestamp + tickInterval;
+        draw();
+    }
+    // Draw interpolation (optional, but keep simple for now)
+    requestAnimationFrame(loop);
+}
+
+function draw() {
+    ctx.fillStyle = '#3a1c31'; // Grid BG
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Draw Grid
+    for (let x = 0; x < cols; x++) {
+        for (let y = 0; y < rows; y++) {
+            const cx = x * cellSize + cellSize / 2;
+            const cy = y * cellSize + cellSize / 2;
+            const val = grid[x][y];
+
+            if (val === 1) {
+                // DOT
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(cx, cy, cellSize * 0.2, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (val === 2) {
+                // CROSS
+                ctx.strokeStyle = '#ff9800'; // Orange
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                const s = cellSize * 0.25;
+                ctx.moveTo(cx - s, cy - s);
+                ctx.lineTo(cx + s, cy + s);
+                ctx.moveTo(cx + s, cy - s);
+                ctx.lineTo(cx - s, cy + s);
+                ctx.stroke();
+            } else {
+                // EMPTY DOT
+                ctx.fillStyle = '#582f4d';
+                ctx.beginPath();
+                ctx.arc(cx, cy, 2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+    }
+
+    travelers.forEach(t => t.draw());
+}
+
+// --- LISTENERS ---
+document.getElementById('sliderS').addEventListener('input', (e) => {
+    tickInterval = parseInt(e.target.value);
+    document.getElementById('valS').textContent = tickInterval;
+});
+
+document.getElementById('sliderRev').addEventListener('input', (e) => {
+    document.getElementById('valRev').textContent = e.target.value + "%";
+    if (reverb) reverb.wet.value = e.target.value / 100;
+});
+
+// Mixer Listeners
+['volKick', 'volSnare', 'volHat'].forEach(id => {
+    document.getElementById(id).addEventListener('input', updateVolumes);
+});
+
+document.getElementById('clearBtn').addEventListener('click', () => {
+    for (let x = 0; x < cols; x++) for (let y = 0; y < rows; y++) grid[x][y] = 0;
+    draw();
+});
+document.getElementById('fillBtn').addEventListener('click', fillDots);
+document.getElementById('patternBtn').addEventListener('click', addPattern);
+
+document.getElementById('playBtn').addEventListener('click', togglePlay);
+document.getElementById('audioBtn').addEventListener('click', initAudio);
+
+// --- INIT ---
+initGrid();
+requestAnimationFrame(loop);
+
+</script>
+    </body>
+    </html>

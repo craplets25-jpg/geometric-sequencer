@@ -12,6 +12,9 @@ class Traveler {
     public color: string;
     public flash: number = 0;
 
+    // State: POTENTIAL (Halo) vs ACTIVE (Decaying)
+    public state: 'POTENTIAL' | 'ACTIVE' = 'POTENTIAL';
+
     // Entropy
     public life: number = 1.0;
     public decay: number = 0.0;
@@ -255,8 +258,12 @@ export class Sequencer {
                 return;
             }
 
-            // CRITICAL LOGIC: Life only decreases IF it has interacted.
-            if (t.hasInteracted) {
+            // CRITICAL LOGIC: "Nice Fading"
+            // POTENTIAL (Halo) State: Slow ambient decay (0.002)
+            // ACTIVE State: Fast impact decay (t.decay)
+            if (t.state === 'POTENTIAL') {
+                t.life -= 0.002;
+            } else {
                 t.life -= t.decay;
             }
 
@@ -270,15 +277,15 @@ export class Sequencer {
             if (nextX < 0 || nextX >= this.cols) {
                 t.dx *= -1;
                 nextX = t.x + t.dx;
-                // Kick - Wall does NOT trigger 'interaction' state.
-                this.audio.trigger('kick', 0, { velocity: dynamicVol });
+                // Kick - Side Walls (Short)
+                this.audio.trigger('kick', time, { dx: t.dx, dy: t.dy, velocity: dynamicVol, wallType: 'short' });
                 hitWall = true;
             }
             if (nextY < 0 || nextY >= this.rows) {
                 t.dy *= -1;
                 nextY = t.y + t.dy;
-                // Kick
-                this.audio.trigger('kick', 0, { velocity: dynamicVol });
+                // Kick - Top/Bottom Walls (Long)
+                this.audio.trigger('kick', time, { dx: t.dx, dy: t.dy, velocity: dynamicVol, wallType: 'long' });
                 hitWall = true;
             }
 
@@ -292,13 +299,27 @@ export class Sequencer {
                 if (cell === 1) {
                     // HIT DOT - INTERACTION START
                     t.hasInteracted = true;
+                    if (t.state === 'POTENTIAL') t.state = 'ACTIVE';
 
                     let isMuted = false;
+                    // Interpreting 'muteGap' as 'muteInset' to define an Invisible Silent Frame
                     if (this.muteGap > 1) {
-                        if ((t.x % this.muteGap === 0) || (t.y % this.muteGap === 0)) isMuted = true;
+                        const inset = this.muteGap;
+                        const minX = inset;
+                        const maxX = this.cols - 1 - inset;
+                        const minY = inset;
+                        const maxY = this.rows - 1 - inset;
+
+                        // Check if current cell is ON the silent perimeter lines (Hollow Rectangle)
+                        const onVertical = (t.x === minX || t.x === maxX) && (t.y >= minY && t.y <= maxY);
+                        const onHorizontal = (t.y === minY || t.y === maxY) && (t.x >= minX && t.x <= maxX);
+
+                        if (onVertical || onHorizontal) {
+                            isMuted = true;
+                        }
                     }
 
-                    this.audio.trigger('dot', 0, {
+                    this.audio.trigger('dot', time, {
                         dx: t.dx,
                         dy: t.dy,
                         isMuted: isMuted,
@@ -310,8 +331,9 @@ export class Sequencer {
                 } else if (cell === 2) {
                     // HIT CROSS (String) - INTERACTION START
                     t.hasInteracted = true;
+                    if (t.state === 'POTENTIAL') t.state = 'ACTIVE';
 
-                    this.audio.trigger('snare', 0, {
+                    this.audio.trigger('snare', time, {
                         dx: t.dx,
                         dy: t.dy,
                         velocity: dynamicVol
@@ -428,6 +450,13 @@ export class Sequencer {
             this.ctx.beginPath();
             this.ctx.arc(cx, cy, this.cellSize * 0.35, 0, Math.PI * 2);
             this.ctx.fill();
+
+            // Halo Effect for POTENTIAL state
+            if (t.state === 'POTENTIAL') {
+                this.ctx.strokeStyle = '#ffffff';
+                this.ctx.lineWidth = 2;
+                this.ctx.stroke();
+            }
 
             this.ctx.fillStyle = '#fff';
             this.ctx.beginPath();

@@ -78,6 +78,8 @@ export class AudioEngine {
     
     async init() {
         await Tone.start();
+        // Vital: Reverb is asynchronous (impulse generation)
+        await this.reverb.ready;
         this.isReady = true;
         console.log("Audio Engine Ready (Sine Quadrant & Strings)");
     }
@@ -111,47 +113,54 @@ export class AudioEngine {
     }
 
     /*
-      Trigger now accepts 'velocity' (0.0 - 1.0)
+      Trigger now accepts 'velocity' (0.0 - 1.0) and optional 'time' for Transport accuracy
     */
-    trigger(type: 'kick'|'snare'|'hat'|'dot', timeOffset: number=0, context?: {dx: number, dy: number, isMuted?: boolean, velocity?: number}) {
+    trigger(type: 'kick'|'snare'|'hat'|'dot', timeOffsetOrTime: number=0, context?: {dx: number, dy: number, isMuted?: boolean, velocity?: number, wallType?: 'short' | 'long'}) {
         if(!this.isReady) return;
-        const now = Tone.now() + timeOffset;
+        
+        // Logic: If timeOffset > 1000, assume it's absolute Time. Otherwise treat as offset from Now.
+        // Or better: explicit logic in sequencer.
+        // For now, let's assume if it's passed from sequencer tick(time), it's absolute.
+        // But the previous signature was timeOffset.
+        // Let's rely on checking if it's > Tone.now()? 
+        // No, let's just stick to "timeOffset" logic but if the user passes context.time, use that.
+        // Actually, simplest is: Use timeOffsetOrTime as Absolute Time if it's large?
+        
+        // Let's refactor: The 2nd arg is 'time'. If 0, use Tone.now().
+        const time = (timeOffsetOrTime > 0) ? timeOffsetOrTime : Tone.now();
         const velocity = (context?.velocity !== undefined) ? context.velocity : 1.0;
 
         switch(type) {
             case 'kick': 
-                this.kickSynth.triggerAttackRelease("C1", "8n", now, velocity);
+                // Long Walls (Top/Bottom) = C1 (Deep), Short Walls (Sides) = G1 (Punchy)
+                const note = (context?.wallType === 'long') ? "C1" : "G1";
+                this.kickSynth.triggerAttackRelease(note, "8n", time, velocity);
                 break;
                 
             case 'snare': // Crosses (Strings) - Now Directional!
                 if(context) {
-                    // Map direction to Note using the SAME map as dots (for consistency)
-                    // or we could have a separate "Cross Map" later. For now, use directionMap.
                     const { idx, degree } = this.getDirectionInfo(context.dx, context.dy);
                     let note = this.currentScale[degree % this.currentScale.length] || "A2";
-                    
-                    // Drop octave for strings to sound heavy?
-                    // note = Tone.Frequency(note).transpose(-12).toNote(); 
-                    // Tonal.js notes are strings, we rely on Tone to parse, but let's just use raw for now.
-                    
                     const voice = this.snarePool[this.snarePoolIndex];
-                    voice.triggerAttack(note, now, velocity); // Pluck with velocity
-                    
+                    voice.triggerAttack(note, time, velocity); 
                     this.snarePoolIndex = (this.snarePoolIndex + 1) % this.snarePool.length;
                 }
                 break;
                 
             case 'hat': // Noise Layer
-                this.hatSynth.triggerAttackRelease("32n", now, (0.4 + Math.random()*0.4) * velocity);
-                break; // Hat is a separate trigger usually?
+                // Fix: 1st arg must be Frequency/Note, not Duration!
+                // Using "C4" as base frequency for metallic noise.
+                this.hatSynth.triggerAttackRelease("C4", "32n", time, (0.4 + Math.random()*0.4) * velocity);
+                break; 
                 
             case 'dot':  // Sine Layer
-                 // Trigger Hat + Synth
-                 this.hatSynth.triggerAttackRelease("32n", now, (0.3 + Math.random()*0.2) * velocity);
-                
-                if (context && !context.isMuted) {
-                   this.triggerSynth(context.dx, context.dy, now, velocity);
-                }
+                 // Trigger Hat (Fixed note) + Synth
+                 if (context && !context.isMuted) {
+                     this.hatSynth.triggerAttackRelease("C4", "32n", time, (0.3 + Math.random()*0.2) * velocity);
+                     this.triggerSynth(context.dx, context.dy, time, velocity);
+                 } else if (!context) {
+                     this.hatSynth.triggerAttackRelease("C4", "32n", time, 0.3);
+                 }
                 break;
         }
     }

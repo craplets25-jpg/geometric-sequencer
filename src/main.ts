@@ -420,7 +420,7 @@ updateEmitterUI();
 const sliderMute = document.getElementById('slider-mute') as HTMLInputElement;
 sliderMute.addEventListener('input', (e) => {
     const v = parseInt((e.target as HTMLInputElement).value);
-    document.getElementById('val-mute')!.textContent = v === 0 ? "OFF" : `Every ${v}`;
+    document.getElementById('val-mute')!.textContent = v === 0 ? "OFF" : `Inset ${v}`;
     seq.setMuteGap(v);
 });
 

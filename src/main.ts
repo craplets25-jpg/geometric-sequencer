@@ -177,6 +177,19 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
          <span style="color:var(--accent-color)">Right Click</span>: Toggle Barrier (Snare)<br/>
          <span style="color:#fff">Left Click</span>: Toggle Dot (Hat)<br/>
        </div>
+      </div>
+       <div class="control-group" style="margin-top:10px; border-top:1px solid #2a2e45; padding-top:10px;">
+          <div class="label-row"><span>Regrowth (Bars)</span></div>
+          <div style="display:flex; gap:5px; align-items:center;">
+             <input type="number" id="regrowth-num" min="0" max="16" value="0" style="flex:1; background:#1a1b26; border:1px solid #414868; color:#fff; text-align:center;">
+             <span>/</span>
+             <input type="number" id="regrowth-den" min="1" max="16" value="4" style="flex:1; background:#1a1b26; border:1px solid #414868; color:#fff; text-align:center;">
+          </div>
+       </div>
+       <div class="control-group" style="flex-direction:row; justify-content:space-between; align-items:center;">
+          <span>Perm. Crosses</span>
+          <input type="checkbox" id="check-perm-cross">
+       </div>
     </div>
   </div>
 
@@ -468,10 +481,30 @@ document.getElementById('btn-clear')?.addEventListener('click', () => {
     seq.resetSystem(); // Kill travelers + Grid
     sysOverlay.textContent = "SYSTEM RESET";
 });
+
 document.getElementById('btn-fill')?.addEventListener('click', () => {
     seq.fillGrid();
     sysOverlay.textContent = "GRID FILLED";
 });
+
+// --- New Features: Regrowth & Permanence ---
+const inputRegrowthNum = document.getElementById('regrowth-num') as HTMLInputElement;
+const inputRegrowthDen = document.getElementById('regrowth-den') as HTMLInputElement;
+const checkPermCross = document.getElementById('check-perm-cross') as HTMLInputElement;
+
+inputRegrowthNum.addEventListener('input', () => {
+    seq.regrowthNum = parseInt(inputRegrowthNum.value);
+    console.log(`UI: Regrowth Num ${seq.regrowthNum}`);
+});
+inputRegrowthDen.addEventListener('input', () => {
+    seq.regrowthDen = parseInt(inputRegrowthDen.value);
+    console.log(`UI: Regrowth Den ${seq.regrowthDen}`);
+});
+checkPermCross.addEventListener('change', () => {
+    seq.permanentCrosses = checkPermCross.checked;
+    console.log(`UI: Perm Crosses ${seq.permanentCrosses}`);
+});
+
 
 // 6. Canvas Interaction
 canvas.addEventListener('mousedown', (e) => {

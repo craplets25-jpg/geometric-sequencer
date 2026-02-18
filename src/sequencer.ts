@@ -78,6 +78,12 @@ export class Sequencer {
 
     private audio: AudioEngine;
 
+    // Regrowth & Permanence
+    public permanentCrosses: boolean = false;
+    public regrowthNum: number = 0; // 0 = OFF
+    public regrowthDen: number = 4;
+    private pulseCount: number = 0;
+
     constructor(canvas: HTMLCanvasElement, audio: AudioEngine) {
         this.ctx = canvas.getContext('2d')!;
         this.width = canvas.width;
@@ -214,12 +220,13 @@ export class Sequencer {
         Tone.Transport.start();
     }
 
+    // UPDATE: Reset Pulse on Stop
     public stop() {
         this.isPlaying = false;
         Tone.Transport.stop();
         Tone.Transport.clear(this.loopId);
-        // SAFETY: Clear travelers on stop to free memory
         this.travelers = [];
+        this.pulseCount = 0;
     }
 
     // VISUAL ONLY RENDER
@@ -229,6 +236,18 @@ export class Sequencer {
 
     // LOGIC TICK (Driven by Transport)
     private tick(time: number) {
+        this.pulseCount++;
+
+        // Regrowth Logic (Polyrhythmic Fill)
+        if (this.regrowthNum > 0 && this.regrowthDen > 0) {
+            // Interval in 16th notes (Assuming 1 Bar = 16 ticks)
+            // (Num / Den) * 16
+            const interval = Math.floor((this.regrowthNum / this.regrowthDen) * 16);
+            if (interval > 0 && this.pulseCount % interval === 0) {
+                this.fillGrid();
+                // Visual Pulse?
+            }
+        }
 
         // SAFETY: Hard Limit on Particle Count
         // If we exceed 150 particles, remove the oldest ones to prevent crash.
@@ -261,8 +280,10 @@ export class Sequencer {
             // CRITICAL LOGIC: "Nice Fading"
             // POTENTIAL (Halo) State: Slow ambient decay (0.002)
             // ACTIVE State: Fast impact decay (t.decay)
+            // ADJUSTED LIFETIME: POTENTIAL decays relatively to ACTIVE decay
+            // If t.decay is 0.2 (Fast), potential is 0.02. If 0.005 (Slow), potential is 0.0005.
             if (t.state === 'POTENTIAL') {
-                t.life -= 0.002;
+                t.life -= Math.max(0.002, t.decay * 0.1); 
             } else {
                 t.life -= t.decay;
             }
@@ -338,7 +359,7 @@ export class Sequencer {
                         dy: t.dy,
                         velocity: dynamicVol
                     });
-                    this.grid[t.x][t.y] = 0;
+                    if (!this.permanentCrosses) this.grid[t.x][t.y] = 0;
                     t.flash = 8;
                 }
             }

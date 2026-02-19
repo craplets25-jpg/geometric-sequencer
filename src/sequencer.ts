@@ -41,7 +41,8 @@ class Emitter {
     public y: number;
     public dx: number;
     public dy: number;
-    public freq: number = 8; // Transport Ticks per spawn
+    public spawnNum: number = 1; // Fractional bars: numerator
+    public spawnDen: number = 2; // Fractional bars: denominator
     public countdown: number = 0;
     public decayRate: number = 0.005;
     public active: boolean = true;
@@ -120,7 +121,7 @@ export class Sequencer {
 
     public updateEmitter(index: number, params: {
         x?: number, y?: number, dx?: number, dy?: number,
-        freq?: number, decay?: number
+        spawnNum?: number, spawnDen?: number, decay?: number
     }) {
         const e = this.emitters[index];
         if (!e) return;
@@ -131,8 +132,12 @@ export class Sequencer {
         if (params.y !== undefined) e.y = Math.max(0, Math.min(this.rows - 1, params.y));
         if (params.dx !== undefined) e.dx = params.dx;
         if (params.dy !== undefined) e.dy = params.dy;
-        if (params.freq !== undefined) e.freq = params.freq;
+        if (params.spawnNum !== undefined) e.spawnNum = Math.max(1, Math.min(16, Math.round(params.spawnNum)));
+        if (params.spawnDen !== undefined) e.spawnDen = Math.max(1, Math.min(16, Math.round(params.spawnDen)));
         if (params.decay !== undefined) e.decayRate = params.decay;
+
+        // Apply spawn changes immediately on the next tick.
+        if (params.spawnNum !== undefined || params.spawnDen !== undefined) e.countdown = 0;
     }
 
     public setOffsets(v: number, h: number) {
@@ -145,7 +150,7 @@ export class Sequencer {
 
     // Controlled by Tone.Transport now
     public setSpeed(bpm: number) {
-        Tone.Transport.bpm.value = bpm;
+        Tone.getTransport().bpm.value = bpm;
     }
 
     private createGrid() {
@@ -211,20 +216,22 @@ export class Sequencer {
         if (this.isPlaying) return;
         this.isPlaying = true;
 
+        const transport = Tone.getTransport();
         // Schedule the Loop
         // SAFETY: Reduced to 16n (approx 8 updates/sec at 120bpm)
-        this.loopId = Tone.Transport.scheduleRepeat((time) => {
+        this.loopId = transport.scheduleRepeat((time) => {
             this.tick(time);
         }, "16n");
 
-        Tone.Transport.start();
+        transport.start();
     }
 
     // UPDATE: Reset Pulse on Stop
     public stop() {
         this.isPlaying = false;
-        Tone.Transport.stop();
-        Tone.Transport.clear(this.loopId);
+        const transport = Tone.getTransport();
+        transport.stop();
+        transport.clear(this.loopId);
         this.travelers = [];
         this.pulseCount = 0;
     }
@@ -258,10 +265,12 @@ export class Sequencer {
         // 1. Spawning
         this.emitters.forEach(e => {
             if (!e.active) return;
-            e.countdown--;
+            const interval = Math.max(1, (e.spawnNum / e.spawnDen) * 16);
+            e.countdown -= 1;
             if (e.countdown <= 0) {
                 this.travelers.push(new Traveler(e.x, e.y, e.dx, e.dy, e.color, e.decayRate));
-                e.countdown = e.freq;
+                e.countdown += interval;
+                if (e.countdown <= 0) e.countdown = interval;
             }
         });
 
@@ -366,7 +375,7 @@ export class Sequencer {
         });
     }
 
-    public clickGrid(clientX: number, clientY: number, btn: 'left' | 'right', isShift: boolean) {
+    public clickGrid(clientX: number, clientY: number, btn: 'left' | 'right', _isShift: boolean) {
         const gridW = this.cols * this.cellSize;
         const gridH = this.rows * this.cellSize;
         const offX = (this.width - gridW) / 2;

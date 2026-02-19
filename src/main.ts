@@ -86,9 +86,25 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
         </div>
 
         <div class="control-group">
-            <div class="label-row"><span>Spawn Rate</span> <span id="val-emit-freq">Med</span></div>
-            <!-- Range set dynamically by CLOCK_RATES -->
-            <input type="range" id="emit-freq" min="0" max="10" value="5" style="direction:LTR">
+            <div class="label-row"><span>Spawn Signature</span> <span id="val-emit-freq">1/2</span></div>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px;">
+                <div class="dial-box">
+                    <span style="font-size:9px; color:#565f89">NUM</span>
+                    <div style="display:flex; gap:4px;">
+                        <button id="emit-num-dec" style="flex:1">-</button>
+                        <div id="val-emit-num" style="flex:1; text-align:center; font-size:11px; padding-top:3px;">1</div>
+                        <button id="emit-num-inc" style="flex:1">+</button>
+                    </div>
+                </div>
+                <div class="dial-box">
+                    <span style="font-size:9px; color:#565f89">DEN</span>
+                    <div style="display:flex; gap:4px;">
+                        <button id="emit-den-dec" style="flex:1">-</button>
+                        <div id="val-emit-den" style="flex:1; text-align:center; font-size:11px; padding-top:3px;">2</div>
+                        <button id="emit-den-inc" style="flex:1">+</button>
+                    </div>
+                </div>
+            </div>
         </div>
         
         <div class="control-group">
@@ -103,6 +119,14 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
         <div class="control-group">
             <div class="label-row"><span>Sine Quadrants (4x)</span></div>
             <input type="range" id="vol-synth" min="-40" max="0" value="-10">
+        </div>
+        <div class="control-group">
+            <div class="label-row"><span>Sine Attack</span> <span id="val-synth-attack">0.010s</span></div>
+            <input type="range" id="synth-attack" min="0.001" max="0.25" step="0.001" value="0.01">
+        </div>
+        <div class="control-group">
+            <div class="label-row"><span>Sine Decay</span> <span id="val-synth-decay">0.30s</span></div>
+            <input type="range" id="synth-decay" min="0.02" max="2.5" step="0.01" value="0.30">
         </div>
         <div class="control-group">
             <div class="label-row">
@@ -153,14 +177,34 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
           <div class="label-row"><span>Kick</span></div>
           <input type="range" id="vol-kick" min="-40" max="0" value="-6">
        </div>
-       <div class="control-group">
-          <div class="label-row"><span>Snare</span></div>
-          <input type="range" id="vol-snare" min="-40" max="0" value="-8">
-       </div>
-       <div class="control-group">
-          <div class="label-row"><span>Hat</span></div>
-          <input type="range" id="vol-hat" min="-40" max="0" value="-12">
-       </div>
+	       <div class="control-group">
+	          <div class="label-row"><span>Snare</span></div>
+	          <input type="range" id="vol-snare" min="-40" max="0" value="-8">
+	       </div>
+		       <div class="control-group">
+		          <div class="label-row"><span>Snare Attack</span> <span id="val-snare-attack">0.005s</span></div>
+		          <input type="range" id="snare-attack" min="0.001" max="0.25" step="0.001" value="0.005">
+		       </div>
+		       <div class="control-group">
+		          <div class="label-row"><span>Snare Decay</span> <span id="val-snare-decay">0.12s</span></div>
+		          <input type="range" id="snare-decay" min="0.01" max="1.2" step="0.01" value="0.12">
+		       </div>
+		       <div class="control-group">
+		          <div class="label-row"><span>Snare Sustain</span> <span id="val-snare-sustain">0.00</span></div>
+		          <input type="range" id="snare-sustain" min="0" max="1" step="0.01" value="0.00">
+		       </div>
+		       <div class="control-group">
+		          <div class="label-row"><span>Snare Release</span> <span id="val-snare-release">1.00s</span></div>
+		          <input type="range" id="snare-release" min="0.01" max="3" step="0.01" value="1.00">
+		       </div>
+		       <div class="control-group">
+		          <div class="label-row"><span>Snare Octave Offset</span> <span id="val-snare-octave">0 oct</span></div>
+		          <input type="range" id="snare-octave" min="-3" max="3" step="1" value="0">
+		       </div>
+		       <div class="control-group">
+		          <div class="label-row"><span>Hat</span></div>
+		          <input type="range" id="vol-hat" min="-40" max="0" value="-12">
+		       </div>
         <div class="control-group">
           <div class="label-row"><span>Speed (BPM)</span> <span id="val-speed">120 BPM</span></div>
           <input type="range" id="slider-speed" min="60" max="240" value="120" style="direction: LTR">
@@ -187,8 +231,8 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
           </div>
        </div>
        <div class="control-group" style="flex-direction:row; justify-content:space-between; align-items:center;">
-          <span>Perm. Crosses</span>
-          <input type="checkbox" id="check-perm-cross">
+          <span>Static Crosses</span>
+          <button id="btn-cross-mode" style="min-width:120px; font-size:10px;">STATIC OFF</button>
        </div>
     </div>
   </div>
@@ -293,21 +337,44 @@ const btnEmit1 = document.getElementById('emit-sel-1')!;
 const btnEmit2 = document.getElementById('emit-sel-2')!;
 const valEmitPos = document.getElementById('val-emit-pos')!;
 const valEmitFreq = document.getElementById('val-emit-freq')!;
+const valEmitNum = document.getElementById('val-emit-num')!;
+const valEmitDen = document.getElementById('val-emit-den')!;
 const valEmitLife = document.getElementById('val-emit-life')!;
 
-const inputEmitFreq = document.getElementById('emit-freq') as HTMLInputElement;
 const inputEmitLife = document.getElementById('emit-life') as HTMLInputElement;
 
-// NEW: Clock Divider Rates (Ticks @ 16n)
-// 1=16th, 2=8th, 4=4th, 16=1Bar
-const CLOCK_RATES = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64];
-const CLOCK_LABELS: { [key: number]: string } = {
-    1: '16th', 2: '8th', 3: '16th.', 4: '4th',
-    6: '4th.', 8: 'Half', 12: 'Half.', 16: '1 Bar',
-    24: '1.5 Bars', 32: '2 Bars', 48: '3 Bars', 64: '4 Bars'
-};
-// Set Slider Range Dynamically
-inputEmitFreq.max = (CLOCK_RATES.length - 1).toString();
+const EMIT_SIG_MIN = 1;
+const EMIT_SIG_MAX = 16;
+const MIN_DECAY = 0.001;
+const MAX_DECAY = 0.2;
+
+function clamp(value: number, min: number, max: number) {
+    return Math.max(min, Math.min(max, value));
+}
+
+function sliderToDecay(value: number) {
+    const t = clamp((value - 1) / 99, 0, 1);
+    return MAX_DECAY * Math.pow(MIN_DECAY / MAX_DECAY, t);
+}
+
+function decayToSlider(decay: number) {
+    const clamped = clamp(decay, MIN_DECAY, MAX_DECAY);
+    const t = Math.log(clamped / MAX_DECAY) / Math.log(MIN_DECAY / MAX_DECAY);
+    return Math.round(1 + clamp(t, 0, 1) * 99);
+}
+
+function formatSpawnSignature(num: number, den: number) {
+    const bars = num / den;
+    const barText = bars === 1 ? 'bar' : 'bars';
+    return `${num}/${den} (${bars.toFixed(2)} ${barText})`;
+}
+
+function formatLifeLabel(decay: number) {
+    const ticks = Math.max(1, Math.round(0.95 / decay));
+    if (ticks <= 16) return `Short (~${ticks}t)`;
+    if (ticks >= 64) return `Long (~${ticks}t)`;
+    return `Med (~${ticks}t)`;
+}
 
 // Direction Buttons
 const dirs = ['dr', 'dl', 'ur', 'ul'];
@@ -328,26 +395,11 @@ function updateEmitterUI() {
 
     // Values
     valEmitPos.textContent = `${e.x}, ${e.y}`;
-
-    // Safe Label Lookup
-    let label = CLOCK_LABELS[e.freq];
-    if (!label) label = `${e.freq} ticks`;
-    valEmitFreq.textContent = label;
-
-    valEmitLife.textContent = (e.decayRate < 0.01) ? "Long" : (e.decayRate > 0.03) ? "Short" : "Med";
-
-    // Sync Inputs: Reverse Map frequency to slider index
-    let closestIdx = 0;
-    let minDiff = 999;
-    CLOCK_RATES.forEach((r, i) => {
-        const diff = Math.abs(r - e.freq);
-        if (diff < minDiff) { minDiff = diff; closestIdx = i; }
-    });
-    inputEmitFreq.value = closestIdx.toString();
-
-    // Life
-    const lifeSlider = Math.floor(1 + ((0.2 - e.decayRate) / 0.199) * 99);
-    inputEmitLife.value = lifeSlider.toString();
+    valEmitNum.textContent = e.spawnNum.toString();
+    valEmitDen.textContent = e.spawnDen.toString();
+    valEmitFreq.textContent = formatSpawnSignature(e.spawnNum, e.spawnDen);
+    valEmitLife.textContent = formatLifeLabel(e.decayRate);
+    inputEmitLife.value = decayToSlider(e.decayRate).toString();
 
     // Direction
     dirBtns.forEach(b => b.classList.remove('active'));
@@ -387,30 +439,24 @@ document.getElementById('emit-y-dec')?.addEventListener('click', () => {
 });
 
 // Param Inputs
-inputEmitFreq.addEventListener('input', (e) => {
-    const idx = parseInt((e.target as HTMLInputElement).value);
-    // Map index to Rate
-    const interval = CLOCK_RATES[idx];
+function bumpEmitterSignature(numDelta: number, denDelta: number) {
+    const e = seq.getEmitter(currentEmitterIdx);
+    const spawnNum = clamp(e.spawnNum + numDelta, EMIT_SIG_MIN, EMIT_SIG_MAX);
+    const spawnDen = clamp(e.spawnDen + denDelta, EMIT_SIG_MIN, EMIT_SIG_MAX);
+    seq.updateEmitter(currentEmitterIdx, { spawnNum, spawnDen });
+    updateEmitterUI();
+}
 
-    // Direct UI Update (No Fighting)
-    let label = CLOCK_LABELS[interval];
-    if (!label) label = `${interval} ticks`;
-    valEmitFreq.textContent = label;
-
-    console.log('UI: Freq Input', idx, 'Interval', interval);
-    seq.updateEmitter(currentEmitterIdx, { freq: interval });
-});
+document.getElementById('emit-num-inc')?.addEventListener('click', () => bumpEmitterSignature(1, 0));
+document.getElementById('emit-num-dec')?.addEventListener('click', () => bumpEmitterSignature(-1, 0));
+document.getElementById('emit-den-inc')?.addEventListener('click', () => bumpEmitterSignature(0, 1));
+document.getElementById('emit-den-dec')?.addEventListener('click', () => bumpEmitterSignature(0, -1));
 
 inputEmitLife.addEventListener('input', (e) => {
     const v = parseInt((e.target as HTMLInputElement).value);
-
-    const decay = 0.2 - ((v - 1) / 99) * 0.199;
-
-    // Direct UI Update (No Fighting)
-    valEmitLife.textContent = (decay < 0.01) ? "Long" : (decay > 0.03) ? "Short" : "Med";
-
-    console.log('UI: Life Input', v, 'Decay', decay);
-    seq.updateEmitter(currentEmitterIdx, { decay: decay });
+    const decay = sliderToDecay(v);
+    valEmitLife.textContent = formatLifeLabel(decay);
+    seq.updateEmitter(currentEmitterIdx, { decay });
 });
 
 // Directions
@@ -431,6 +477,28 @@ updateEmitterUI();
 
 // --- Synth Controls ---
 const sliderMute = document.getElementById('slider-mute') as HTMLInputElement;
+const inputSynthAttack = document.getElementById('synth-attack') as HTMLInputElement;
+const inputSynthDecay = document.getElementById('synth-decay') as HTMLInputElement;
+const valSynthAttack = document.getElementById('val-synth-attack')!;
+const valSynthDecay = document.getElementById('val-synth-decay')!;
+
+function updateDotEnvUI() {
+    valSynthAttack.textContent = `${parseFloat(inputSynthAttack.value).toFixed(3)}s`;
+    valSynthDecay.textContent = `${parseFloat(inputSynthDecay.value).toFixed(2)}s`;
+}
+
+inputSynthAttack.addEventListener('input', (e) => {
+    const v = parseFloat((e.target as HTMLInputElement).value);
+    audio.setDotAttack(v);
+    valSynthAttack.textContent = `${v.toFixed(3)}s`;
+});
+
+inputSynthDecay.addEventListener('input', (e) => {
+    const v = parseFloat((e.target as HTMLInputElement).value);
+    audio.setDotDecay(v);
+    valSynthDecay.textContent = `${v.toFixed(2)}s`;
+});
+
 sliderMute.addEventListener('input', (e) => {
     const v = parseInt((e.target as HTMLInputElement).value);
     document.getElementById('val-mute')!.textContent = v === 0 ? "OFF" : `Inset ${v}`;
@@ -439,6 +507,9 @@ sliderMute.addEventListener('input', (e) => {
 
 document.getElementById('vol-synth')?.addEventListener('input', (e) =>
     audio.setVolume('synth', parseInt((e.target as HTMLInputElement).value)));
+audio.setDotAttack(parseFloat(inputSynthAttack.value));
+audio.setDotDecay(parseFloat(inputSynthDecay.value));
+updateDotEnvUI();
 
 // Scale Buttons
 const updateScale = (type: string) => {
@@ -475,6 +546,62 @@ document.getElementById('vol-snare')?.addEventListener('input', (e) =>
 document.getElementById('vol-hat')?.addEventListener('input', (e) =>
     audio.setVolume('hat', parseInt((e.target as HTMLInputElement).value)));
 
+const inputSnareAttack = document.getElementById('snare-attack') as HTMLInputElement;
+const inputSnareDecay = document.getElementById('snare-decay') as HTMLInputElement;
+const inputSnareSustain = document.getElementById('snare-sustain') as HTMLInputElement;
+const inputSnareRelease = document.getElementById('snare-release') as HTMLInputElement;
+const inputSnareOctave = document.getElementById('snare-octave') as HTMLInputElement;
+const valSnareAttack = document.getElementById('val-snare-attack')!;
+const valSnareDecay = document.getElementById('val-snare-decay')!;
+const valSnareSustain = document.getElementById('val-snare-sustain')!;
+const valSnareRelease = document.getElementById('val-snare-release')!;
+const valSnareOctave = document.getElementById('val-snare-octave')!;
+
+function updateSnareTimbreUI() {
+    valSnareAttack.textContent = `${parseFloat(inputSnareAttack.value).toFixed(3)}s`;
+    valSnareDecay.textContent = `${parseFloat(inputSnareDecay.value).toFixed(2)}s`;
+    valSnareSustain.textContent = parseFloat(inputSnareSustain.value).toFixed(2);
+    valSnareRelease.textContent = `${parseFloat(inputSnareRelease.value).toFixed(2)}s`;
+    valSnareOctave.textContent = `${parseInt(inputSnareOctave.value)} oct`;
+}
+
+inputSnareAttack.addEventListener('input', (e) => {
+    const value = parseFloat((e.target as HTMLInputElement).value);
+    audio.setSnareAttack(value);
+    valSnareAttack.textContent = `${value.toFixed(3)}s`;
+});
+
+inputSnareDecay.addEventListener('input', (e) => {
+    const value = parseFloat((e.target as HTMLInputElement).value);
+    audio.setSnareDecay(value);
+    valSnareDecay.textContent = `${value.toFixed(2)}s`;
+});
+
+inputSnareSustain.addEventListener('input', (e) => {
+    const value = parseFloat((e.target as HTMLInputElement).value);
+    audio.setSnareSustain(value);
+    valSnareSustain.textContent = value.toFixed(2);
+});
+
+inputSnareRelease.addEventListener('input', (e) => {
+    const value = parseFloat((e.target as HTMLInputElement).value);
+    audio.setSnareRelease(value);
+    valSnareRelease.textContent = `${value.toFixed(2)}s`;
+});
+
+inputSnareOctave.addEventListener('input', (e) => {
+    const value = parseInt((e.target as HTMLInputElement).value);
+    audio.setSnareOctaveOffset(value);
+    valSnareOctave.textContent = `${value} oct`;
+});
+
+audio.setSnareAttack(parseFloat(inputSnareAttack.value));
+audio.setSnareDecay(parseFloat(inputSnareDecay.value));
+audio.setSnareSustain(parseFloat(inputSnareSustain.value));
+audio.setSnareRelease(parseFloat(inputSnareRelease.value));
+audio.setSnareOctaveOffset(parseInt(inputSnareOctave.value));
+updateSnareTimbreUI();
+
 // 5. Tools
 // UPDATED: Calls resetSystem()
 document.getElementById('btn-clear')?.addEventListener('click', () => {
@@ -490,7 +617,7 @@ document.getElementById('btn-fill')?.addEventListener('click', () => {
 // --- New Features: Regrowth & Permanence ---
 const inputRegrowthNum = document.getElementById('regrowth-num') as HTMLInputElement;
 const inputRegrowthDen = document.getElementById('regrowth-den') as HTMLInputElement;
-const checkPermCross = document.getElementById('check-perm-cross') as HTMLInputElement;
+const btnCrossMode = document.getElementById('btn-cross-mode') as HTMLButtonElement;
 
 inputRegrowthNum.addEventListener('input', () => {
     seq.regrowthNum = parseInt(inputRegrowthNum.value);
@@ -500,10 +627,17 @@ inputRegrowthDen.addEventListener('input', () => {
     seq.regrowthDen = parseInt(inputRegrowthDen.value);
     console.log(`UI: Regrowth Den ${seq.regrowthDen}`);
 });
-checkPermCross.addEventListener('change', () => {
-    seq.permanentCrosses = checkPermCross.checked;
+function updateCrossModeUI() {
+    btnCrossMode.textContent = seq.permanentCrosses ? "STATIC ON" : "STATIC OFF";
+    btnCrossMode.style.color = seq.permanentCrosses ? "#9ece6a" : "#a9b1d6";
+}
+btnCrossMode.addEventListener('click', () => {
+    seq.permanentCrosses = !seq.permanentCrosses;
+    updateCrossModeUI();
+    sysOverlay.textContent = seq.permanentCrosses ? "CROSSES: STATIC" : "CROSSES: BREAKABLE";
     console.log(`UI: Perm Crosses ${seq.permanentCrosses}`);
 });
+updateCrossModeUI();
 
 
 // 6. Canvas Interaction

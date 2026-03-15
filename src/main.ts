@@ -1,4 +1,5 @@
 import './style.css';
+import * as Tone from 'tone';
 import { AudioEngine } from './audio';
 import { Sequencer } from './sequencer';
 
@@ -178,33 +179,37 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
           <input type="range" id="vol-kick" min="-40" max="0" value="-6">
        </div>
 	       <div class="control-group">
-	          <div class="label-row"><span>Snare</span></div>
-	          <input type="range" id="vol-snare" min="-40" max="0" value="-8">
+	          <div class="label-row"><span>Strings</span></div>
+	          <input type="range" id="vol-strings" min="-40" max="0" value="-8">
 	       </div>
-		       <div class="control-group">
-		          <div class="label-row"><span>Snare Attack</span> <span id="val-snare-attack">0.005s</span></div>
-		          <input type="range" id="snare-attack" min="0.001" max="0.25" step="0.001" value="0.005">
-		       </div>
-		       <div class="control-group">
-		          <div class="label-row"><span>Snare Decay</span> <span id="val-snare-decay">0.12s</span></div>
-		          <input type="range" id="snare-decay" min="0.01" max="1.2" step="0.01" value="0.12">
-		       </div>
-		       <div class="control-group">
-		          <div class="label-row"><span>Snare Sustain</span> <span id="val-snare-sustain">0.00</span></div>
-		          <input type="range" id="snare-sustain" min="0" max="1" step="0.01" value="0.00">
-		       </div>
-		       <div class="control-group">
-		          <div class="label-row"><span>Snare Release</span> <span id="val-snare-release">1.00s</span></div>
-		          <input type="range" id="snare-release" min="0.01" max="3" step="0.01" value="1.00">
-		       </div>
-		       <div class="control-group">
-		          <div class="label-row"><span>Snare Octave Offset</span> <span id="val-snare-octave">0 oct</span></div>
-		          <input type="range" id="snare-octave" min="-3" max="3" step="1" value="0">
-		       </div>
+           <div class="control-group">
+              <div class="label-row"><span>Strings Resonance</span> <span id="val-str-res">0.98</span></div>
+              <input type="range" id="str-res" min="0.1" max="0.99" step="0.01" value="0.98">
+           </div>
+           <div class="control-group">
+              <div class="label-row"><span>Strings Dampening</span> <span id="val-str-damp">4000</span></div>
+              <input type="range" id="str-damp" min="100" max="10000" step="100" value="4000">
+           </div>
+           <div class="control-group">
+              <div class="label-row"><span>Strings Pluck</span> <span id="val-str-noise">1.0</span></div>
+              <input type="range" id="str-noise" min="0.1" max="20" step="0.1" value="1.0">
+           </div>
+           <div class="control-group">
+              <div class="label-row"><span>Strings Octave Offset</span> <span id="val-str-octave">0 oct</span></div>
+              <input type="range" id="str-octave" min="-3" max="3" step="1" value="0">
+           </div>
 		       <div class="control-group">
 		          <div class="label-row"><span>Hat</span></div>
 		          <input type="range" id="vol-hat" min="-40" max="0" value="-12">
 		       </div>
+        <div class="control-group">
+          <div class="label-row"><span>Speed (BPM)</span> <span id="val-speed">120 BPM</span></div>
+          <input type="range" id="slider-speed" min="60" max="240" value="120" style="direction: LTR">
+       </div>
+    </div>
+    
+    <!-- Tools -->
+    <div class="card" style="border:none; background:transparent; padding:0; box-shadow:none;">
         <div class="control-group">
           <div class="label-row"><span>Speed (BPM)</span> <span id="val-speed">120 BPM</span></div>
           <input type="range" id="slider-speed" min="60" max="240" value="120" style="direction: LTR">
@@ -218,7 +223,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
          <button id="btn-fill" style="flex:1">Fill Dots</button>
        </div>
        <div class="legend" style="margin-top: 16px; opacity: 0.6; font-size:10px;">
-         <span style="color:var(--accent-color)">Right Click</span>: Toggle Barrier (Snare)<br/>
+         <span style="color:var(--accent-color)">Right Click</span>: Toggle Barrier (Strings)<br/>
          <span style="color:#fff">Left Click</span>: Toggle Dot (Hat)<br/>
        </div>
       </div>
@@ -252,11 +257,21 @@ const sysOverlay = document.querySelector('.overlay')!;
 
 // Loop
 // NEW: Visuals Loop Only (Logic is in Tone.Transport)
+let animFrameId: number;
 function loop() {
     seq.draw();
-    requestAnimationFrame(loop);
+    animFrameId = requestAnimationFrame(loop);
 }
-requestAnimationFrame(loop);
+animFrameId = requestAnimationFrame(loop);
+
+// Webpack/Vite Hot Module Replacement Cleanup
+if ((import.meta as any).hot) {
+    (import.meta as any).hot.dispose(() => {
+        cancelAnimationFrame(animFrameId);
+        seq.stop();
+        Tone.getTransport().cancel();
+    });
+}
 
 // --- Event Listeners ---
 
@@ -540,67 +555,51 @@ document.getElementById('slider-speed')?.addEventListener('input', (e) => {
 document.getElementById('vol-kick')?.addEventListener('input', (e) =>
     audio.setVolume('kick', parseInt((e.target as HTMLInputElement).value)));
 
-document.getElementById('vol-snare')?.addEventListener('input', (e) =>
-    audio.setVolume('snare', parseInt((e.target as HTMLInputElement).value)));
+document.getElementById('vol-strings')?.addEventListener('input', (e) =>
+    audio.setVolume('strings', parseInt((e.target as HTMLInputElement).value)));
 
 document.getElementById('vol-hat')?.addEventListener('input', (e) =>
     audio.setVolume('hat', parseInt((e.target as HTMLInputElement).value)));
 
-const inputSnareAttack = document.getElementById('snare-attack') as HTMLInputElement;
-const inputSnareDecay = document.getElementById('snare-decay') as HTMLInputElement;
-const inputSnareSustain = document.getElementById('snare-sustain') as HTMLInputElement;
-const inputSnareRelease = document.getElementById('snare-release') as HTMLInputElement;
-const inputSnareOctave = document.getElementById('snare-octave') as HTMLInputElement;
-const valSnareAttack = document.getElementById('val-snare-attack')!;
-const valSnareDecay = document.getElementById('val-snare-decay')!;
-const valSnareSustain = document.getElementById('val-snare-sustain')!;
-const valSnareRelease = document.getElementById('val-snare-release')!;
-const valSnareOctave = document.getElementById('val-snare-octave')!;
+const inputStrRes = document.getElementById('str-res') as HTMLInputElement;
+const inputStrDamp = document.getElementById('str-damp') as HTMLInputElement;
+const inputStrNoise = document.getElementById('str-noise') as HTMLInputElement;
+const inputStrOctave = document.getElementById('str-octave') as HTMLInputElement;
+const valStrRes = document.getElementById('val-str-res')!;
+const valStrDamp = document.getElementById('val-str-damp')!;
+const valStrNoise = document.getElementById('val-str-noise')!;
+const valStrOctave = document.getElementById('val-str-octave')!;
 
-function updateSnareTimbreUI() {
-    valSnareAttack.textContent = `${parseFloat(inputSnareAttack.value).toFixed(3)}s`;
-    valSnareDecay.textContent = `${parseFloat(inputSnareDecay.value).toFixed(2)}s`;
-    valSnareSustain.textContent = parseFloat(inputSnareSustain.value).toFixed(2);
-    valSnareRelease.textContent = `${parseFloat(inputSnareRelease.value).toFixed(2)}s`;
-    valSnareOctave.textContent = `${parseInt(inputSnareOctave.value)} oct`;
+function updateStringTimbreUI() {
+    valStrRes.textContent = parseFloat(inputStrRes.value).toFixed(2);
+    valStrDamp.textContent = inputStrDamp.value;
+    valStrNoise.textContent = parseFloat(inputStrNoise.value).toFixed(1);
+    valStrOctave.textContent = `${parseInt(inputStrOctave.value)} oct`;
 }
 
-inputSnareAttack.addEventListener('input', (e) => {
+inputStrRes.addEventListener('input', (e) => {
     const value = parseFloat((e.target as HTMLInputElement).value);
-    audio.setSnareAttack(value);
-    valSnareAttack.textContent = `${value.toFixed(3)}s`;
+    audio.setStringResonance(value);
+    valStrRes.textContent = value.toFixed(2);
 });
 
-inputSnareDecay.addEventListener('input', (e) => {
-    const value = parseFloat((e.target as HTMLInputElement).value);
-    audio.setSnareDecay(value);
-    valSnareDecay.textContent = `${value.toFixed(2)}s`;
-});
-
-inputSnareSustain.addEventListener('input', (e) => {
-    const value = parseFloat((e.target as HTMLInputElement).value);
-    audio.setSnareSustain(value);
-    valSnareSustain.textContent = value.toFixed(2);
-});
-
-inputSnareRelease.addEventListener('input', (e) => {
-    const value = parseFloat((e.target as HTMLInputElement).value);
-    audio.setSnareRelease(value);
-    valSnareRelease.textContent = `${value.toFixed(2)}s`;
-});
-
-inputSnareOctave.addEventListener('input', (e) => {
+inputStrDamp.addEventListener('input', (e) => {
     const value = parseInt((e.target as HTMLInputElement).value);
-    audio.setSnareOctaveOffset(value);
-    valSnareOctave.textContent = `${value} oct`;
+    audio.setStringDampening(value);
+    valStrDamp.textContent = value.toString();
 });
 
-audio.setSnareAttack(parseFloat(inputSnareAttack.value));
-audio.setSnareDecay(parseFloat(inputSnareDecay.value));
-audio.setSnareSustain(parseFloat(inputSnareSustain.value));
-audio.setSnareRelease(parseFloat(inputSnareRelease.value));
-audio.setSnareOctaveOffset(parseInt(inputSnareOctave.value));
-updateSnareTimbreUI();
+inputStrNoise.addEventListener('input', (e) => {
+    const value = parseFloat((e.target as HTMLInputElement).value);
+    audio.setStringAttackNoise(value);
+    valStrNoise.textContent = value.toFixed(1);
+});
+
+inputStrOctave.addEventListener('input', (e) => {
+    const value = parseInt((e.target as HTMLInputElement).value);
+    audio.setStringOctaveOffset(value);
+    valStrOctave.textContent = `${value} oct`;
+});
 
 // 5. Tools
 // UPDATED: Calls resetSystem()
@@ -647,3 +646,36 @@ canvas.addEventListener('mousedown', (e) => {
     seq.clickGrid(e.clientX, e.clientY, btn, e.shiftKey);
 });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+// --- Manual Initialization Synchronization ---
+// This ensures that all HTML sliders apply their state to the underlying classes
+// rather than relying only on user interaction events.
+function syncStateWithUI() {
+    // Emitter Settings
+    seq.updateEmitter(0, { decay: sliderToDecay(parseInt((document.getElementById('emit-life') as HTMLInputElement).value)) });
+    seq.updateEmitter(1, { decay: sliderToDecay(parseInt((document.getElementById('emit-life') as HTMLInputElement).value)) });
+    
+    // Synth Settings
+    audio.setDotAttack(parseFloat((document.getElementById('synth-attack') as HTMLInputElement).value));
+    audio.setDotDecay(parseFloat((document.getElementById('synth-decay') as HTMLInputElement).value));
+    seq.setMuteGap(parseInt((document.getElementById('slider-mute') as HTMLInputElement).value));
+    
+    // String Settings
+    audio.setStringResonance(parseFloat(inputStrRes.value));
+    audio.setStringDampening(parseInt(inputStrDamp.value));
+    audio.setStringAttackNoise(parseFloat(inputStrNoise.value));
+    audio.setStringOctaveOffset(parseInt(inputStrOctave.value));
+
+    // Master Volumes
+    audio.setVolume('kick', parseInt((document.getElementById('vol-kick') as HTMLInputElement).value));
+    audio.setVolume('strings', parseInt((document.getElementById('vol-strings') as HTMLInputElement).value));
+    audio.setVolume('hat', parseInt((document.getElementById('vol-hat') as HTMLInputElement).value));
+    audio.setVolume('synth', parseInt((document.getElementById('vol-synth') as HTMLInputElement).value));
+
+    // Master Tempo
+    seq.setSpeed(parseInt((document.getElementById('slider-speed') as HTMLInputElement).value));
+    updateStringTimbreUI();
+}
+
+// Call on startup
+syncStateWithUI();

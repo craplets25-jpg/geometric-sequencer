@@ -114,6 +114,12 @@ export class Sequencer {
 
         this.createGrid();
         this.travelers = [];
+
+        // Re-clamp emitter positions to new grid bounds
+        this.emitters.forEach(e => {
+            e.x = Math.max(0, Math.min(this.cols - 1, e.x));
+            e.y = Math.max(0, Math.min(this.rows - 1, e.y));
+        });
     }
 
     // Emitter Control API
@@ -363,7 +369,7 @@ export class Sequencer {
                     t.hasInteracted = true;
                     if (t.state === 'POTENTIAL') t.state = 'ACTIVE';
 
-                    this.audio.trigger('snare', time, {
+                    this.audio.trigger('strings', time, {
                         dx: t.dx,
                         dy: t.dy,
                         velocity: dynamicVol

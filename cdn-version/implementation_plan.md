@@ -28,7 +28,8 @@ What the user will be able to observe after implementation:
 - [x] (2026-03-22 08:33Z) Implemented explicit event-returning engine APIs in `cdn-version/physics.js`. `tick(time)` now returns `{ pulseCount, events }` instead of calling a collision callback.
 - [x] (2026-03-22 08:33Z) Replaced callback-driven collision side effects in `cdn-version/main.js` with an event-consumption path shared by internal and external clock stepping.
 - [x] (2026-03-22 08:55Z) Cleaned the highest-risk UI antipatterns in `cdn-version/ui.js` and `cdn-version/style.css`: safe select option rendering, CSS-class-based visual state, and malformed stylesheet repair.
-- [ ] Decide whether to do a full UI-layer rewrite or keep iterating on the current plain-DOM structure.
+- [x] (2026-03-22 09:35Z) Replaced the monolithic UI path with a Beat-Blender-inspired view structure: `BaseView`, a `UIController`, and section views under `cdn-version/views/`.
+- [x] (2026-03-22 14:33Z) Replaced per-step traveler fade with collision-triggered energy loss, added `crossesLossless` plus musical lifetime-cap controls, and verified the new rule set with parser checks and a focused `node --input-type=module` engine script.
 - [ ] Add validation steps and, if practical in this repository, automated tests or a reproducible browser verification checklist for the new timing boundary.
 - [ ] Record implementation results, surprises, and retrospective notes as work completes.
 
@@ -54,6 +55,12 @@ What the user will be able to observe after implementation:
 
 - Observation: A malformed `.tools-grid` block in `style.css` meant the stylesheet had already drifted into a state where some declarations were easy to misread or silently ignore.
   Evidence: The original stylesheet had a nested `.tools-grid {` block with stray declarations immediately after it.
+
+- Observation: The most workable interpretation of “closer to Beat Blender” was view ownership and lifecycle, not the full `hub.js` state/runtime model.
+  Evidence: The implemented rewrite introduces `BaseView`, section views, cached refs, and a UI coordinator, but keeps the existing plain mutable state and top-level orchestration in `main.js`.
+
+- Observation: The old per-step fade was masking the intended role of regrowth because travelers were dying from elapsed steps even when the grid opened up.
+  Evidence: After the energy-model rewrite, a local engine script produced `free-flight:no-decay`, `wall:lossless`, `dot:starts-damping`, `cross:drains-when-enabled`, `cross:lossless-toggle`, and `cap:step-based`, matching the intended “energy is lost through interaction” rule set.
 
 ## Decision Log
 
@@ -85,11 +92,29 @@ What the user will be able to observe after implementation:
   Rationale: Replacing unsafe select rendering and moving visual state into CSS classes improves safety and maintainability immediately. A full rewrite would touch template structure, render flow, and event binding together, which is a larger task that deserves its own milestone.
   Date/Author: 2026-03-22 / Codex
 
+- Decision: Adopt Beat Blender’s section-view shape without adopting its EventEmitter/event-map hub framework.
+  Rationale: Section ownership, cached refs, and per-view renders fit this repo. The deeper framework stack would add more machinery than the current app state warrants.
+  Date/Author: 2026-03-22 / Codex
+
+- Decision: Make traveler energy loss collision-triggered instead of step-triggered.
+  Rationale: The intended behavior is that travelers preserve energy in free flight and lose it through interaction with dots or crosses. That makes regrowth materially affect collision density and therefore lifetime.
+  Date/Author: 2026-03-22 / Codex
+
+- Decision: Treat walls as direction changes only, not as energy-draining interactions.
+  Rationale: Wall bounces are structural reflections in this instrument, not damping events. Keeping them lossless preserves long geometric motion while still emitting the existing kick events.
+  Date/Author: 2026-03-22 / Codex
+
+- Decision: Expose the safety cap as a visible musical interval and add a `crossesLossless` toggle in the Tools card.
+  Rationale: The cap remains necessary as a bounded safety mechanism, but it is easier to reason about when expressed in bars instead of a hidden hard-coded pulse limit. The lossless-crosses toggle makes the collision model inspectable without removing cross barriers or strings events.
+  Date/Author: 2026-03-22 / Codex
+
 ## Outcomes & Retrospective
 
 - 2026-03-22: Documentation outcome only. The repository now has a root `README.md` that explains the current timing model in plain English, and this plan now matches the actual next change. Code implementation of the timing refactor is still pending.
 - 2026-03-22: Milestone 1 implementation outcome. `cdn-version/physics.js` now returns explicit event objects from `tick(time)`, and `cdn-version/main.js` consumes those events through a shared `runEngineStep(time)` helper. Browser-level behavioral verification is still pending.
 - 2026-03-22: UI maintenance outcome. The current UI layer is still plain DOM and still has a large `mountApp()` / `renderUI()` surface, but the most important hazards were reduced without a destabilizing rewrite. The remaining cleanup should be planned as a separate UI milestone.
+- 2026-03-22: UI rewrite outcome. The CDN app now mounts through a `UIController` and section views in `cdn-version/views/`, with view-local binding and rendering. The visual system is still largely inherited from the prior design, so a second-pass visual cleanup remains possible, but the structural rewrite is in place.
+- 2026-03-22: Physics outcome. Traveler lifetime is now interaction-driven: free flight is lossless, walls reflect without draining energy, dots always drain energy, crosses optionally drain energy, and the old hidden age kill-switch is now a visible musical safety cap in the Tools card. Browser-level musical validation is still pending.
 
 ## Context and Orientation
 
@@ -99,12 +124,12 @@ Key files:
 
 - [`cdn-version/index.html`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/index.html): the browser entry page that loads CSS, CDN libraries, and `main.js`.
 - [`cdn-version/main.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/main.js): application startup, transport control, MIDI clock hookup, and the draw loop.
-- [`cdn-version/physics.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/physics.js): the simulation engine that owns travelers, grid cells, pulse counters, emitter timing, and collision checks.
+- [`cdn-version/physics.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/physics.js): the simulation engine that owns travelers, grid cells, pulse counters, emitter timing, collision checks, and collision-triggered traveler energy loss.
 - [`cdn-version/midi-output.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/midi-output.js): the MIDI sender that turns logical event types such as `kick`, `dot`, and `strings` into actual MIDI notes.
 - [`cdn-version/midi-clock.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/midi-clock.js): helpers for sending MIDI clock pulses and following an external MIDI clock source.
 - [`cdn-version/canvas.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/canvas.js): canvas drawing code.
 - [`cdn-version/state.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/state.js): shared mutable state for UI settings and transport state.
-- [`cdn-version/ui.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/ui.js): screen controls and DOM updates.
+- [`cdn-version/ui.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/ui.js): the UI root and coordinator that mounts the screen once and delegates binding/rendering to section views under `cdn-version/views/`.
 
 Terms used in this plan:
 
@@ -119,8 +144,8 @@ Current architecture in plain language:
 
 1. `Tone.Transport.scheduleRepeat(..., "16n")` in [`cdn-version/main.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/main.js) calls `engine.tick(time)` when the app is using its internal clock.
 2. `MidiClockReceiver` in [`cdn-version/midi-clock.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/midi-clock.js) also ends up calling `engine.tick(Tone.now())` when the app is slaved to external MIDI clock.
-3. Inside `tick(time)` in [`cdn-version/physics.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/physics.js), the engine advances traveler state and directly calls `this.onCollision(...)` when note-worthy collisions happen.
-4. `main.js` passes those collisions to `midi.trigger(...)` in [`cdn-version/midi-output.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/midi-output.js).
+3. Inside `tick(time)` in [`cdn-version/physics.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/physics.js), the engine advances traveler state, applies collision-triggered energy loss, and returns explicit event objects when note-worthy collisions happen.
+4. `main.js` reads those returned events and passes them to `midi.trigger(...)` in [`cdn-version/midi-output.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/midi-output.js).
 5. Separately, `requestAnimationFrame(drawLoop)` in [`cdn-version/main.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/main.js) redraws the canvas.
 
 The refactor in this plan does not change the user-facing instrument concept. It changes the code boundary so the timing model is explicit.
@@ -199,19 +224,19 @@ Proof:
 
 ### Deferred UI Follow-up
 
-This is not part of the timing refactor’s critical path, but it should be tracked explicitly because the UI layer still has structural debt.
+This is no longer about a full structural rewrite, because the view-based rewrite is already in place. What remains is second-pass cleanup and validation.
 
-Work that remains if the repository chooses a fuller UI rewrite:
+Work that remains if the repository chooses a fuller UI follow-up:
 
-- Break the large `mountApp()` template in [`cdn-version/ui.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/ui.js) into card-level builders such as transport, MIDI/clock, emitters, scale, note mapping, and tools.
-- Replace repeated `document.getElementById(...)` lookups in `renderUI()` with cached element references captured once after `mountApp()`.
-- Group visual state behind semantic classes instead of direct element mutation whenever possible.
-- Decide whether the app should keep the current “full imperative render pass” approach or move to a small internal view model with per-section render functions.
+- Extract the remaining large `appMarkup()` skeleton in [`cdn-version/ui.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/ui.js) into smaller card-layout builders if template maintenance becomes awkward.
+- Add browser-level verification for viewport fit, control stability, and interaction regressions now that the UI is split across section views.
+- Normalize any remaining copy and spacing inconsistencies across the section views in [`cdn-version/views/`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/views/).
+- Consider whether repeated control patterns such as steppers and toggle rows should be promoted from helper functions into slightly richer reusable view primitives.
 
 Observable outcome if this deferred work is done later:
 
-- A contributor should be able to edit one UI card without scanning a single giant template string and one giant render function.
-- Device selection, slider interaction, and focus behavior should remain stable while the rest of the UI updates.
+- A contributor should be able to adjust card structure and copy without touching unrelated view modules.
+- Manual browser checks should catch layout drift and interaction regressions before they are reported by ear or by eye.
 
 ## Concrete Steps
 
@@ -390,3 +415,4 @@ stepResult.events.forEach((event) => {
 - In [`cdn-version/midi-output.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/midi-output.js), `trigger(type, time, context)` must continue accepting the same logical event types so the refactor does not force unrelated UI or MIDI mapping changes.
 
 Revision note: 2026-03-22. This document was rewritten because the older content described creating the CDN app from scratch, but the repository already contains that app. The new plan focuses on the actual next task: making the timing boundary explicit and testable.
+Revision note: 2026-03-22. This document was updated again after the collision-triggered energy rewrite so that the living sections, current architecture notes, and deferred UI follow-up match the repository’s actual state instead of the earlier callback-era and pre-view-rewrite structure.

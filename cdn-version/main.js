@@ -3,12 +3,9 @@ import { PhysicsEngine } from "./physics.js";
 import { CanvasRenderer } from "./canvas.js";
 import { MidiOutputManager } from "./midi-output.js";
 import { MidiClockReceiver, sendClockStop, sendClockTick } from "./midi-clock.js";
-import { mountApp, readIntInput, renderUI } from "./ui.js";
+import { createUI } from "./ui.js";
 
 const root = document.getElementById("app");
-mountApp(root);
-
-const canvas = document.getElementById("main-canvas");
 const midi = new MidiOutputManager(state, handleMidiTopologyChange);
 let loopId = null;
 let clockReceiver = null;
@@ -18,6 +15,36 @@ const engine = new PhysicsEngine(state, () => {
     render();
 });
 
+const ui = createUI(root, {
+    onToggleTransport: toggleTransport,
+    onBpmChange: handleBpmChange,
+    onGridChange: handleGridChange,
+    onOutputChange: handleOutputChange,
+    onClockInputChange: handleClockInputChange,
+    onToggleClockSend: handleToggleClockSend,
+    onToggleClockReceive: handleToggleClockReceive,
+    onChannelChange: handleChannelChange,
+    onEmitterPatch: handleEmitterPatch,
+    onEmitterLifeChange: handleEmitterLifeChange,
+    onScaleTypeChange: handleScaleTypeChange,
+    onOctaveOffsetChange: handleOctaveOffsetChange,
+    onDirectionMapChange: handleDirectionMapChange,
+    onNoteMapChange: handleNoteMapChange,
+    onMuteGapChange: handleMuteGapChange,
+    onToggleCrossMode: handleToggleCrossMode,
+    onVelocityChange: handleVelocityChange,
+    onRegrowthChange: handleRegrowthChange,
+    onToggleRegrowth: handleToggleRegrowth,
+    onLifetimeCapChange: handleLifetimeCapChange,
+    onToggleCrossesLossless: handleToggleCrossesLossless,
+    onToggleMono: handleToggleMono,
+    onClear: handleClear,
+    onFill: handleFill,
+    onCanvasPrimary: handleCanvasPrimary,
+    onCanvasSecondary: handleCanvasSecondary
+});
+
+const canvas = ui.canvas;
 const renderer = new CanvasRenderer(canvas, engine, state);
 
 function getLayoutMode() {
@@ -53,7 +80,9 @@ function syncEngineFromState() {
     engine.setOffsets(state.grid.offV, state.grid.offH);
     engine.setMuteGap(state.muteGap);
     engine.setPermanentCrosses(state.permanentCrosses);
+    engine.setCrossesLossless(state.crossesLossless);
     engine.setRegrowth(state.regrowthNum, state.regrowthDen);
+    engine.setLifetimeCap(state.lifetimeCapNum, state.lifetimeCapDen);
 
     state.emitters.forEach((emitter, index) => {
         engine.updateEmitter(index, emitter);
@@ -61,7 +90,7 @@ function syncEngineFromState() {
 }
 
 function render() {
-    renderUI(state, null, engine);
+    ui.render(state);
 }
 
 function resizeCanvas() {
@@ -299,12 +328,12 @@ function bindInteractionBootstrap() {
     });
 }
 
-function updateGridFromInputs() {
+function handleGridChange(nextGrid) {
     update((draft) => {
-        draft.grid.cols = readIntInput("slider-cols", draft.grid.cols);
-        draft.grid.rows = readIntInput("slider-rows", draft.grid.rows);
-        draft.grid.offV = readIntInput("slider-offv", draft.grid.offV);
-        draft.grid.offH = readIntInput("slider-offh", draft.grid.offH);
+        draft.grid.cols = nextGrid.cols;
+        draft.grid.rows = nextGrid.rows;
+        draft.grid.offV = nextGrid.offV;
+        draft.grid.offH = nextGrid.offH;
     });
     syncEngineFromState();
     render();
@@ -322,177 +351,58 @@ function updateEmitterAt(index, patch) {
     render();
 }
 
-function bindEvents() {
-    document.getElementById("play-btn").addEventListener("click", async () => {
-        await toggleTransport();
+function handleBpmChange(bpm) {
+    update((draft) => {
+        draft.bpm = bpm;
     });
+    Tone.Transport.bpm.value = bpm;
+    render();
+}
 
-    document.getElementById("slider-speed").addEventListener("input", (event) => {
-        const bpm = Number.parseInt(event.target.value, 10);
-        update((draft) => {
-            draft.bpm = bpm;
-        });
-        Tone.Transport.bpm.value = bpm;
-        render();
+async function handleOutputChange(outputId) {
+    if (!state.powered) {
+        await powerOn();
+    }
+    midi.selectOutput(outputId);
+    render();
+}
+
+async function handleClockInputChange(inputId) {
+    if (!state.powered) {
+        await powerOn();
+    }
+    update((draft) => {
+        draft.midi.clock.receiveInputId = inputId || null;
     });
-
-    document.getElementById("slider-cols").addEventListener("input", updateGridFromInputs);
-    document.getElementById("slider-rows").addEventListener("input", updateGridFromInputs);
-    document.getElementById("slider-offv").addEventListener("input", updateGridFromInputs);
-    document.getElementById("slider-offh").addEventListener("input", updateGridFromInputs);
-
-    [0, 1].forEach((index) => {
-        document.getElementById(`emit-${index}-x-inc`).addEventListener("click", () => updateEmitterAt(index, { x: state.emitters[index].x + 1 }));
-        document.getElementById(`emit-${index}-x-dec`).addEventListener("click", () => updateEmitterAt(index, { x: state.emitters[index].x - 1 }));
-        document.getElementById(`emit-${index}-y-inc`).addEventListener("click", () => updateEmitterAt(index, { y: state.emitters[index].y + 1 }));
-        document.getElementById(`emit-${index}-y-dec`).addEventListener("click", () => updateEmitterAt(index, { y: state.emitters[index].y - 1 }));
-        document.getElementById(`emit-${index}-num-inc`).addEventListener("click", () => updateEmitterAt(index, { spawnNum: clamp(state.emitters[index].spawnNum + 1, 1, 16) }));
-        document.getElementById(`emit-${index}-num-dec`).addEventListener("click", () => updateEmitterAt(index, { spawnNum: clamp(state.emitters[index].spawnNum - 1, 1, 16) }));
-        document.getElementById(`emit-${index}-den-inc`).addEventListener("click", () => updateEmitterAt(index, { spawnDen: clamp(state.emitters[index].spawnDen + 1, 1, 16) }));
-        document.getElementById(`emit-${index}-den-dec`).addEventListener("click", () => updateEmitterAt(index, { spawnDen: clamp(state.emitters[index].spawnDen - 1, 1, 16) }));
-        document.getElementById(`emit-${index}-life`).addEventListener("input", (event) => {
-            updateEmitterAt(index, { decayRate: sliderToDecay(Number.parseInt(event.target.value, 10)) });
-        });
-
-        [
-            [`emit-${index}-dir-dr`, { dx: 1, dy: 1 }],
-            [`emit-${index}-dir-dl`, { dx: -1, dy: 1 }],
-            [`emit-${index}-dir-ur`, { dx: 1, dy: -1 }],
-            [`emit-${index}-dir-ul`, { dx: -1, dy: -1 }]
-        ].forEach(([id, patch]) => {
-            document.getElementById(id).addEventListener("click", () => updateEmitterAt(index, patch));
-        });
-    });
-
-    document.getElementById("btn-scale-min").addEventListener("click", () => {
-        update((draft) => {
-            draft.scaleParams.scaleType = "minor";
-        });
-        render();
-    });
-    document.getElementById("btn-scale-maj").addEventListener("click", () => {
-        update((draft) => {
-            draft.scaleParams.scaleType = "major";
-        });
-        render();
-    });
-    document.getElementById("btn-scale-pen").addEventListener("click", () => {
-        update((draft) => {
-            draft.scaleParams.scaleType = "pentatonic";
-        });
-        render();
-    });
-
-    document.getElementById("str-octave").addEventListener("input", (event) => {
-        update((draft) => {
-            draft.scaleParams.octaveOffset = Number.parseInt(event.target.value, 10);
-        });
-        render();
-    });
-
-    document.getElementById("midi-port-select").addEventListener("change", async (event) => {
-        if (!state.powered) {
-            await powerOn();
+    if (state.waitingForExternalClock || state.playing) {
+        detachClockReceiver();
+        if (state.midi.clock.receiveEnabled) {
+            attachClockReceiver();
         }
-        midi.selectOutput(event.target.value);
-        render();
-    });
+    }
+    render();
+}
 
-    document.getElementById("midi-clock-input-select").addEventListener("change", async (event) => {
-        if (!state.powered) {
-            await powerOn();
+function handleToggleClockSend() {
+    update((draft) => {
+        draft.midi.clock.sendEnabled = !draft.midi.clock.sendEnabled;
+    });
+    render();
+}
+
+function handleToggleClockReceive() {
+    const shouldEnable = !state.midi.clock.receiveEnabled;
+    if (shouldEnable && state.playing) {
+        stopTransport();
+    }
+
+    update((draft) => {
+        draft.midi.clock.receiveEnabled = shouldEnable;
+        if (shouldEnable && !draft.midi.clock.receiveInputId && draft.midi.availableInputs.length > 0) {
+            draft.midi.clock.receiveInputId = draft.midi.availableInputs[0].id;
         }
-        update((draft) => {
-            draft.midi.clock.receiveInputId = event.target.value || null;
-        });
-        if (state.waitingForExternalClock || state.playing) {
-            detachClockReceiver();
-            if (state.midi.clock.receiveEnabled) {
-                attachClockReceiver();
-            }
-        }
-        render();
+        draft.waitingForExternalClock = false;
     });
-
-    ["kick", "hat", "strings", "dots"].forEach((instrument) => {
-        document.getElementById(`vel-${instrument}`).addEventListener("input", (event) => {
-            update((draft) => {
-                draft.midi.velocities[instrument] = Number.parseInt(event.target.value, 10);
-            });
-            render();
-        });
-
-        document.getElementById(`ch-${instrument}-inc`).addEventListener("click", () => {
-            update((draft) => {
-                draft.midi.channels[instrument] = clamp(draft.midi.channels[instrument] + 1, 0, 15);
-            });
-            render();
-        });
-
-        document.getElementById(`ch-${instrument}-dec`).addEventListener("click", () => {
-            update((draft) => {
-                draft.midi.channels[instrument] = clamp(draft.midi.channels[instrument] - 1, 0, 15);
-            });
-            render();
-        });
-    });
-
-    ["kick", "hat"].forEach((instrument) => {
-        document.getElementById(`map-${instrument}-inc`).addEventListener("click", () => {
-            update((draft) => {
-                draft.midi.noteMap[instrument] = clamp(draft.midi.noteMap[instrument] + 1, 0, 127);
-            });
-            render();
-        });
-
-        document.getElementById(`map-${instrument}-dec`).addEventListener("click", () => {
-            update((draft) => {
-                draft.midi.noteMap[instrument] = clamp(draft.midi.noteMap[instrument] - 1, 0, 127);
-            });
-            render();
-        });
-    });
-
-    [["note-dr", 0], ["note-dl", 1], ["note-ur", 2], ["note-ul", 3]].forEach(([id, index]) => {
-        document.getElementById(`${id}-inc`).addEventListener("click", () => {
-            update((draft) => {
-                draft.scaleParams.directionMap[index] = clamp((draft.scaleParams.directionMap[index] || 0) + 1, 0, 7);
-            });
-            render();
-        });
-
-        document.getElementById(`${id}-dec`).addEventListener("click", () => {
-            update((draft) => {
-                draft.scaleParams.directionMap[index] = clamp((draft.scaleParams.directionMap[index] || 0) - 1, 0, 7);
-            });
-            render();
-        });
-    });
-
-    document.getElementById("btn-clock-send").addEventListener("click", () => {
-        update((draft) => {
-            draft.midi.clock.sendEnabled = !draft.midi.clock.sendEnabled;
-        });
-        render();
-    });
-
-    document.getElementById("btn-clock-recv").addEventListener("click", () => {
-        const shouldEnable = !state.midi.clock.receiveEnabled;
-        if (shouldEnable && state.playing) {
-            stopTransport();
-        }
-
-        update((draft) => {
-            draft.midi.clock.receiveEnabled = shouldEnable;
-            if (
-                shouldEnable &&
-                !draft.midi.clock.receiveInputId &&
-                draft.midi.availableInputs.length > 0
-            ) {
-                draft.midi.clock.receiveInputId = draft.midi.availableInputs[0].id;
-            }
-            draft.waitingForExternalClock = false;
-        });
 
     if (!shouldEnable) {
         detachClockReceiver();
@@ -500,89 +410,154 @@ function bindEvents() {
     }
 
     render();
+}
+
+function handleChannelChange(instrument, delta) {
+    update((draft) => {
+        draft.midi.channels[instrument] = clamp(draft.midi.channels[instrument] + delta, 0, 15);
     });
+    render();
+}
 
-    document.getElementById("slider-mute").addEventListener("input", (event) => {
-        update((draft) => {
-            draft.muteGap = Number.parseInt(event.target.value, 10);
-        });
-        engine.setMuteGap(state.muteGap);
-        render();
+function handleEmitterPatch(index, patch) {
+    const emitter = state.emitters[index];
+    if (!emitter) return;
+
+    const normalized = {};
+    if (patch.xDelta) normalized.x = emitter.x + patch.xDelta;
+    if (patch.yDelta) normalized.y = emitter.y + patch.yDelta;
+    if (patch.spawnNumDelta) normalized.spawnNum = clamp(emitter.spawnNum + patch.spawnNumDelta, 1, 16);
+    if (patch.spawnDenDelta) normalized.spawnDen = clamp(emitter.spawnDen + patch.spawnDenDelta, 1, 16);
+    if (patch.dx !== undefined) normalized.dx = patch.dx;
+    if (patch.dy !== undefined) normalized.dy = patch.dy;
+
+    updateEmitterAt(index, normalized);
+}
+
+function handleEmitterLifeChange(index, sliderValue) {
+    updateEmitterAt(index, { decayRate: sliderToDecay(sliderValue) });
+}
+
+function handleScaleTypeChange(scaleType) {
+    update((draft) => {
+        draft.scaleParams.scaleType = scaleType;
     });
+    render();
+}
 
-    document.getElementById("btn-cross-mode").addEventListener("click", () => {
-        update((draft) => {
-            draft.permanentCrosses = !draft.permanentCrosses;
-        });
-        engine.setPermanentCrosses(state.permanentCrosses);
-        render();
+function handleOctaveOffsetChange(octaveOffset) {
+    update((draft) => {
+        draft.scaleParams.octaveOffset = octaveOffset;
     });
+    render();
+}
 
-    ["regrowth-num", "regrowth-den"].forEach((id) => {
-        const key = id === "regrowth-num" ? "regrowthNum" : "regrowthDen";
-        const min = id === "regrowth-num" ? 0 : 1;
-
-        document.getElementById(`${id}-inc`).addEventListener("click", () => {
-            update((draft) => {
-                draft[key] = clamp(draft[key] + 1, min, 16);
-            });
-            engine.setRegrowth(state.regrowthNum, state.regrowthDen);
-            render();
-        });
-
-        document.getElementById(`${id}-dec`).addEventListener("click", () => {
-            update((draft) => {
-                draft[key] = clamp(draft[key] - 1, min, 16);
-            });
-            engine.setRegrowth(state.regrowthNum, state.regrowthDen);
-            render();
-        });
+function handleDirectionMapChange(index, delta) {
+    update((draft) => {
+        draft.scaleParams.directionMap[index] = clamp((draft.scaleParams.directionMap[index] || 0) + delta, 0, 7);
     });
+    render();
+}
 
-    document.getElementById("btn-regrowth-toggle").addEventListener("click", () => {
-        update((draft) => {
-            if (draft.regrowthNum > 0) {
-                draft.regrowthNum = 0;
-            } else {
-                draft.regrowthNum = Math.max(1, draft.regrowthNum || 1);
-                draft.regrowthDen = Math.max(1, draft.regrowthDen || 4);
-            }
-        });
-        engine.setRegrowth(state.regrowthNum, state.regrowthDen);
-        render();
+function handleNoteMapChange(instrument, delta) {
+    update((draft) => {
+        draft.midi.noteMap[instrument] = clamp(draft.midi.noteMap[instrument] + delta, 0, 127);
     });
+    render();
+}
 
-    document.getElementById("btn-mono-toggle").addEventListener("click", () => {
-        update((draft) => {
-            draft.midi.monophonic = !draft.midi.monophonic;
-        });
-        if (state.midi.monophonic) {
-            midi.stopAll();
+function handleMuteGapChange(value) {
+    update((draft) => {
+        draft.muteGap = value;
+    });
+    engine.setMuteGap(state.muteGap);
+    render();
+}
+
+function handleToggleCrossMode() {
+    update((draft) => {
+        draft.permanentCrosses = !draft.permanentCrosses;
+    });
+    engine.setPermanentCrosses(state.permanentCrosses);
+    render();
+}
+
+function handleVelocityChange(instrument, value) {
+    update((draft) => {
+        draft.midi.velocities[instrument] = value;
+    });
+    render();
+}
+
+function handleRegrowthChange(key, delta) {
+    const min = key === "regrowthNum" ? 0 : 1;
+    update((draft) => {
+        draft[key] = clamp(draft[key] + delta, min, 16);
+    });
+    engine.setRegrowth(state.regrowthNum, state.regrowthDen);
+    render();
+}
+
+function handleToggleRegrowth() {
+    update((draft) => {
+        if (draft.regrowthNum > 0) {
+            draft.regrowthNum = 0;
+        } else {
+            draft.regrowthNum = Math.max(1, draft.regrowthNum || 1);
+            draft.regrowthDen = Math.max(1, draft.regrowthDen || 4);
         }
-        render();
     });
+    engine.setRegrowth(state.regrowthNum, state.regrowthDen);
+    render();
+}
 
-    document.getElementById("btn-clear").addEventListener("click", () => {
-        engine.resetSystem();
-        render();
+function handleLifetimeCapChange(key, delta) {
+    update((draft) => {
+        draft[key] = clamp(draft[key] + delta, 1, 16);
     });
+    engine.setLifetimeCap(state.lifetimeCapNum, state.lifetimeCapDen);
+    render();
+}
 
-    document.getElementById("btn-fill").addEventListener("click", () => {
-        engine.fillGrid();
-        render();
+function handleToggleCrossesLossless() {
+    update((draft) => {
+        draft.crossesLossless = !draft.crossesLossless;
     });
+    engine.setCrossesLossless(state.crossesLossless);
+    render();
+}
 
-    canvas.addEventListener("click", (event) => {
-        engine.clickGrid(event.clientX, event.clientY, "left", canvas);
-        render();
+function handleToggleMono() {
+    update((draft) => {
+        draft.midi.monophonic = !draft.midi.monophonic;
     });
+    if (state.midi.monophonic) {
+        midi.stopAll();
+    }
+    render();
+}
 
-    canvas.addEventListener("contextmenu", (event) => {
-        event.preventDefault();
-        engine.clickGrid(event.clientX, event.clientY, "right", canvas);
-        render();
-    });
+function handleClear() {
+    engine.resetSystem();
+    render();
+}
 
+function handleFill() {
+    engine.fillGrid();
+    render();
+}
+
+function handleCanvasPrimary(event) {
+    engine.clickGrid(event.clientX, event.clientY, "left", canvas);
+    render();
+}
+
+function handleCanvasSecondary(event) {
+    engine.clickGrid(event.clientX, event.clientY, "right", canvas);
+    render();
+}
+
+function bindGlobalEvents() {
     window.addEventListener("beforeunload", () => {
         stopTransport();
     });
@@ -597,7 +572,8 @@ subscribe(() => {
 });
 
 syncEngineFromState();
-bindEvents();
+ui.bind();
+bindGlobalEvents();
 bindInteractionBootstrap();
 render();
 applyLayoutMode();

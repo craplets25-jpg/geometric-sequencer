@@ -3,6 +3,7 @@ function clamp(value, min, max) {
 }
 
 const STEPS_PER_BAR = 16;
+const MIN_TRAVELER_LIFE = 0.14;
 
 function gcd(a, b) {
     let left = Math.abs(a);
@@ -42,13 +43,12 @@ export class Traveler {
         this.dx = dx;
         this.dy = dy;
         this.color = color;
-        this.state = "POTENTIAL";
         this.life = 1;
         this.decay = decay;
-        this.age = 0;
+        this.pulseAge = 0;
         this.impactAge = 0;
         this.impactType = null;
-        this.hasInteracted = false;
+        this.hasDampingStarted = false;
     }
 }
 
@@ -62,8 +62,11 @@ export class PhysicsEngine {
         this.offsetH = state.grid.offH;
         this.muteGap = state.muteGap;
         this.permanentCrosses = state.permanentCrosses;
+        this.crossesLossless = state.crossesLossless;
         this.regrowthNum = state.regrowthNum;
         this.regrowthDen = state.regrowthDen;
+        this.lifetimeCapNum = state.lifetimeCapNum;
+        this.lifetimeCapDen = state.lifetimeCapDen;
         this.travelers = [];
         this.pulseCount = 0;
         this.grid = [];
@@ -75,15 +78,23 @@ export class PhysicsEngine {
         }));
         this.regrowthStepInterval = null;
         this.nextRegrowthPulse = null;
+        this.lifetimeCapStepInterval = STEPS_PER_BAR;
         this.resize(this.cols, this.rows);
         this.resetTimingPhases();
+        this.refreshLifetimeCap();
     }
 
     syncGlobalsFromState() {
         this.muteGap = this.state.muteGap;
         this.permanentCrosses = this.state.permanentCrosses;
+        this.crossesLossless = this.state.crossesLossless;
         this.regrowthNum = this.state.regrowthNum;
         this.regrowthDen = this.state.regrowthDen;
+        if (this.lifetimeCapNum !== this.state.lifetimeCapNum || this.lifetimeCapDen !== this.state.lifetimeCapDen) {
+            this.lifetimeCapNum = this.state.lifetimeCapNum;
+            this.lifetimeCapDen = this.state.lifetimeCapDen;
+            this.refreshLifetimeCap();
+        }
     }
 
     resize(cols, rows) {
@@ -117,12 +128,25 @@ export class PhysicsEngine {
         this.state.permanentCrosses = value;
     }
 
+    setCrossesLossless(value) {
+        this.crossesLossless = value;
+        this.state.crossesLossless = value;
+    }
+
     setRegrowth(num, den) {
         this.regrowthNum = num;
         this.regrowthDen = den;
         this.state.regrowthNum = num;
         this.state.regrowthDen = den;
         this.resetRegrowthPhase();
+    }
+
+    setLifetimeCap(num, den) {
+        this.lifetimeCapNum = num;
+        this.lifetimeCapDen = den;
+        this.state.lifetimeCapNum = num;
+        this.state.lifetimeCapDen = den;
+        this.refreshLifetimeCap();
     }
 
     getEmitter(index) {
@@ -177,6 +201,10 @@ export class PhysicsEngine {
         return getQuantizedStepTiming(this.regrowthNum, this.regrowthDen);
     }
 
+    getLifetimeCapTiming() {
+        return getQuantizedStepTiming(this.lifetimeCapNum, this.lifetimeCapDen);
+    }
+
     resetEmitterPhase(index) {
         const emitter = this.emitters[index];
         if (!emitter) return;
@@ -190,6 +218,11 @@ export class PhysicsEngine {
         const timing = getQuantizedStepTiming(this.regrowthNum, this.regrowthDen);
         this.regrowthStepInterval = timing ? timing.stepInterval : null;
         this.nextRegrowthPulse = timing ? this.pulseCount + timing.stepInterval : null;
+    }
+
+    refreshLifetimeCap() {
+        const timing = this.getLifetimeCapTiming();
+        this.lifetimeCapStepInterval = timing ? timing.stepInterval : STEPS_PER_BAR;
     }
 
     resetTimingPhases() {
@@ -266,6 +299,20 @@ export class PhysicsEngine {
         this.resetTimingPhases();
     }
 
+    getTravelerBaseVelocity(traveler) {
+        return traveler.life * traveler.life * 127;
+    }
+
+    markImpact(traveler, type, age) {
+        traveler.impactAge = age;
+        traveler.impactType = type;
+    }
+
+    applyCollisionLoss(traveler) {
+        traveler.hasDampingStarted = true;
+        traveler.life = Math.max(0, traveler.life - traveler.decay);
+    }
+
     tick(time) {
         this.syncGlobalsFromState();
         this.pulseCount++;
@@ -293,11 +340,11 @@ export class PhysicsEngine {
             }
         });
 
-        this.travelers = this.travelers.filter((traveler) => traveler.life > 0.14);
+        this.travelers = this.travelers.filter((traveler) => traveler.life > MIN_TRAVELER_LIFE);
 
         this.travelers.forEach((traveler) => {
-            traveler.age++;
-            if (traveler.age > 120) {
+            traveler.pulseAge++;
+            if (traveler.pulseAge > this.lifetimeCapStepInterval) {
                 traveler.life = 0;
                 return;
             }
@@ -309,57 +356,40 @@ export class PhysicsEngine {
                 }
             }
 
-            if (traveler.state === "POTENTIAL") {
-                traveler.life -= Math.max(0.002, traveler.decay * 0.1);
-            } else {
-                traveler.life -= traveler.decay;
-            }
-
-            const dynamicVol = traveler.life * traveler.life;
-
             let nextX = traveler.x + traveler.dx;
             let nextY = traveler.y + traveler.dy;
-            let hitWall = false;
 
             if (nextX < 0 || nextX >= this.cols) {
                 traveler.dx *= -1;
                 nextX = traveler.x + traveler.dx;
-                traveler.impactAge = 6;
-                traveler.impactType = "kick";
+                this.markImpact(traveler, "kick", 6);
                 events.push({
                     type: "kick",
                     time,
-                    baseVelocity: dynamicVol * 127,
+                    baseVelocity: this.getTravelerBaseVelocity(traveler),
                     wallType: "short"
                 });
-                hitWall = true;
             }
 
             if (nextY < 0 || nextY >= this.rows) {
                 traveler.dy *= -1;
                 nextY = traveler.y + traveler.dy;
-                traveler.impactAge = 6;
-                traveler.impactType = "kick";
+                this.markImpact(traveler, "kick", 6);
                 events.push({
                     type: "kick",
                     time,
-                    baseVelocity: dynamicVol * 127,
+                    baseVelocity: this.getTravelerBaseVelocity(traveler),
                     wallType: "long"
                 });
-                hitWall = true;
             }
 
             traveler.x = nextX;
             traveler.y = nextY;
-            if (hitWall) traveler.state = "ACTIVE";
 
             if (traveler.x >= 0 && traveler.x < this.cols && traveler.y >= 0 && traveler.y < this.rows) {
                 const cell = this.grid[traveler.x][traveler.y];
 
                 if (cell === 1) {
-                    traveler.hasInteracted = true;
-                    if (traveler.state === "POTENTIAL") traveler.state = "ACTIVE";
-
                     let isMuted = false;
                     if (this.muteGap > 1) {
                         const inset = this.muteGap;
@@ -380,33 +410,34 @@ export class PhysicsEngine {
                         dx: traveler.dx,
                         dy: traveler.dy,
                         isMuted,
-                        baseVelocity: dynamicVol * 127
+                        baseVelocity: this.getTravelerBaseVelocity(traveler)
                     });
 
                     this.grid[traveler.x][traveler.y] = 0;
-                    traveler.impactAge = 5;
-                    traveler.impactType = "dot";
+                    this.markImpact(traveler, "dot", 5);
+                    this.applyCollisionLoss(traveler);
                 } else if (cell === 2) {
-                    traveler.hasInteracted = true;
-                    if (traveler.state === "POTENTIAL") traveler.state = "ACTIVE";
-
                     events.push({
                         type: "strings",
                         time,
                         dx: traveler.dx,
                         dy: traveler.dy,
                         noteMode: Math.abs(traveler.x + traveler.y) % 7,
-                        baseVelocity: dynamicVol * 127
+                        baseVelocity: this.getTravelerBaseVelocity(traveler)
                     });
 
                     if (!this.permanentCrosses) {
                         this.grid[traveler.x][traveler.y] = 0;
                     }
-                    traveler.impactAge = 7;
-                    traveler.impactType = "strings";
+                    this.markImpact(traveler, "strings", 7);
+                    if (!this.crossesLossless) {
+                        this.applyCollisionLoss(traveler);
+                    }
                 }
             }
         });
+
+        this.travelers = this.travelers.filter((traveler) => traveler.life > MIN_TRAVELER_LIFE);
 
         return {
             pulseCount: this.pulseCount,

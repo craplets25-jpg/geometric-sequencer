@@ -29,8 +29,11 @@ export const state = {
     },
     muteGap: 0,
     permanentCrosses: true,
+    crossesLossless: false,
     regrowthNum: 0,
-    regrowthDen: 4
+    regrowthDen: 4,
+    lifetimeCapNum: 4,
+    lifetimeCapDen: 4
 };
 
 const listeners = new Set();

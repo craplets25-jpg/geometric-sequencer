@@ -1,13 +1,34 @@
 import { getQuantizedStepTiming } from "./physics.js";
 
-function optionMarkup(items, selectedId, emptyLabel) {
-    if (!items.length) {
-        return `<option value="">${emptyLabel}</option>`;
+function syncSelectOptions(select, items, selectedId, emptyLabel) {
+    const signature = items.map((item) => `${item.id}:${item.name}`).join("|");
+    if (select.dataset.optionSignature !== signature) {
+        const options = [];
+
+        if (!items.length) {
+            const option = document.createElement("option");
+            option.value = "";
+            option.textContent = emptyLabel;
+            options.push(option);
+        } else {
+            items.forEach((item) => {
+                const option = document.createElement("option");
+                option.value = item.id;
+                option.textContent = item.name;
+                options.push(option);
+            });
+        }
+
+        select.replaceChildren(...options);
+        select.dataset.optionSignature = signature;
     }
 
-    return items
-        .map((item) => `<option value="${item.id}" ${item.id === selectedId ? "selected" : ""}>${item.name}</option>`)
-        .join("");
+    select.value = selectedId || "";
+}
+
+function setToggleState(button, enabled, onText, offText) {
+    button.textContent = enabled ? onText : offText;
+    button.classList.toggle("is-enabled", enabled);
 }
 
 function directionLabel(emitter) {
@@ -56,11 +77,11 @@ function stepperMarkup(id, label, value) {
 }
 
 function emitterMarkup(index) {
-    const accent = index === 0 ? "#7dcfff" : "#bb9af7";
+    const slotClass = index === 0 ? "slot-title slot-title-a" : "slot-title slot-title-b";
     return `
       <div class="card emitter-panel module-card span-2">
         <div class="slot-header">
-          <h2 style="border:none; margin:0; padding:0; color:${accent}">Slot ${index + 1}</h2>
+          <h2 class="${slotClass}">Slot ${index + 1}</h2>
           <span id="val-emit-${index}-dir" class="slot-dir">↘</span>
         </div>
 
@@ -149,12 +170,12 @@ export function mountApp(root) {
           <h2>MIDI + Clock</h2>
           <div class="module-stack">
             <div class="module-section">
-              <div class="module-grid-2">
-                <div class="control-group control-span-2">
+              <div class="control-grid cols-2">
+                <div class="control-group control-span-all">
                   <div class="label-row"><span>Output Port</span><span id="val-midi-port">-</span></div>
                   <select id="midi-port-select"></select>
                 </div>
-                <div class="control-group control-span-2">
+                <div class="control-group control-span-all">
                   <div class="label-row"><span>Tempo</span><span id="val-speed">120 BPM</span></div>
                   <input type="range" id="slider-speed" min="20" max="240" step="1" value="120">
                 </div>
@@ -166,7 +187,7 @@ export function mountApp(root) {
                   <span>Receive Clock</span>
                   <button id="btn-clock-recv" class="compact-button">OFF</button>
                 </div>
-                <div class="control-group control-span-2 compact-last" id="clock-input-group">
+                <div class="control-group control-span-all compact-last" id="clock-input-group">
                   <div class="label-row"><span>Clock Input</span><span id="val-clock-input">-</span></div>
                   <select id="midi-clock-input-select"></select>
                 </div>
@@ -179,7 +200,7 @@ export function mountApp(root) {
           <h2>Channels</h2>
           <div class="module-stack">
             <div class="module-section">
-              <div class="mini-grid compact-grid">
+              <div class="control-grid cols-2">
                 ${stepperMarkup("ch-kick", "KICK CH", 10)}
                 ${stepperMarkup("ch-hat", "HAT CH", 10)}
                 ${stepperMarkup("ch-strings", "STR CH", 1)}
@@ -216,7 +237,7 @@ export function mountApp(root) {
             </div>
             <div class="module-section control-group compact-last">
               <div class="label-row"><span>Direction Map</span></div>
-              <div class="mini-grid compact-grid">
+              <div class="control-grid cols-2">
                 ${stepperMarkup("note-dr", "↘ DR", 0)}
                 ${stepperMarkup("note-dl", "↙ DL", 2)}
                 ${stepperMarkup("note-ur", "↗ UR", 4)}
@@ -230,7 +251,7 @@ export function mountApp(root) {
           <h2>Note Mapping</h2>
           <div class="module-stack">
           <div class="module-section control-group">
-            <div class="mini-grid compact-grid">
+            <div class="control-grid cols-2">
               ${stepperMarkup("map-kick", "KICK NOTE", 36)}
               ${stepperMarkup("map-hat", "HAT NOTE", 42)}
             </div>
@@ -266,7 +287,7 @@ export function mountApp(root) {
         <div class="card module-card tools-card span-3">
           <h2>Tools</h2>
           <div class="module-stack">
-          <div class="tools-grid stacked-tools">
+          <div class="control-grid cols-1">
             <div class="module-section control-group compact-last">
               <div class="module-section-header">
                 <span class="module-section-title">Regrowth</span>
@@ -275,10 +296,18 @@ export function mountApp(root) {
               <div class="module-section-copy">Refills cleared dots on a step-locked interval.</div>
               <button id="btn-regrowth-toggle" class="compact-button">REGROWTH OFF</button>
                 <div class="module-section-copy" id="val-regrowth-grid">1/1 GRID</div>
-              <div class="mini-grid compact-grid">
+              <div class="control-grid cols-2">
                 ${stepperMarkup("regrowth-num", "NUM", 0)}
                 ${stepperMarkup("regrowth-den", "DEN", 4)}
               </div>
+            </div>
+            <div class="module-section control-group compact-last">
+              <div class="module-section-header">
+                <span class="module-section-title">Mono Test</span>
+                <span id="val-mono-state">OFF</span>
+              </div>
+              <div class="module-section-copy">Steals the previous note before each new trigger.</div>
+              <button id="btn-mono-toggle" class="compact-button">MONO OFF</button>
             </div>
             <div class="module-section control-group compact-last">
               <div class="button-row cols-2">
@@ -288,9 +317,9 @@ export function mountApp(root) {
             </div>
           </div>
           </div>
-          <div class="legend legend-spaced">
-            <span style="color:var(--accent-color)">Right Click</span>: Toggle Barrier (Strings)<br>
-            <span style="color:#c0caf5">Left Click</span>: Toggle Dot (Hat + Dots)
+          <div class="legend legend-spaced module-footer">
+            <span class="legend-key legend-key-accent">Right Click</span>: Toggle Barrier (Strings)<br>
+            <span class="legend-key legend-key-text">Left Click</span>: Toggle Dot (Hat + Dots)
           </div>
         </div>
       </div>
@@ -330,7 +359,11 @@ export function renderUI(appState, _uiState, engine) {
     document.getElementById("val-regrowth-den").textContent = String(appState.regrowthDen);
     document.getElementById("val-regrowth-display").textContent =
       appState.regrowthNum > 0 ? `${appState.regrowthNum} / ${appState.regrowthDen}` : "OFF";
-    document.getElementById("val-regrowth-grid").textContent = quantizedLabel(appState.regrowthNum, appState.regrowthDen);
+    document.getElementById("val-mono-state").textContent = appState.midi.monophonic ? "ON" : "OFF";
+    document.getElementById("btn-mono-toggle").textContent = appState.midi.monophonic ? "MONO ON" : "MONO OFF";
+    const regrowthGrid = document.getElementById("val-regrowth-grid");
+    regrowthGrid.textContent = appState.regrowthNum > 0 ? quantizedLabel(appState.regrowthNum, appState.regrowthDen) : "";
+    regrowthGrid.classList.toggle("is-hidden", appState.regrowthNum <= 0);
 
     document.getElementById("val-note-dr").textContent = String(appState.scaleParams.directionMap[0] || 0);
     document.getElementById("val-note-dl").textContent = String(appState.scaleParams.directionMap[1] || 0);
@@ -347,12 +380,14 @@ export function renderUI(appState, _uiState, engine) {
     document.getElementById("vel-strings").value = String(appState.midi.velocities.strings);
     document.getElementById("vel-dots").value = String(appState.midi.velocities.dots);
 
-    document.getElementById("midi-port-select").innerHTML = optionMarkup(
+    syncSelectOptions(
+        document.getElementById("midi-port-select"),
         appState.midi.availableOutputs,
         appState.midi.selectedOutputId,
         "No MIDI outputs"
     );
-    document.getElementById("midi-clock-input-select").innerHTML = optionMarkup(
+    syncSelectOptions(
+        document.getElementById("midi-clock-input-select"),
         appState.midi.availableInputs,
         appState.midi.clock.receiveInputId,
         "No MIDI inputs"
@@ -390,20 +425,16 @@ export function renderUI(appState, _uiState, engine) {
     document.getElementById("btn-scale-pen").classList.toggle("primary", appState.scaleParams.scaleType === "pentatonic");
 
     const crossButton = document.getElementById("btn-cross-mode");
-    crossButton.textContent = appState.permanentCrosses ? "STATIC ON" : "STATIC OFF";
-    crossButton.style.color = appState.permanentCrosses ? "#9ece6a" : "#a9b1d6";
+    setToggleState(crossButton, appState.permanentCrosses, "STATIC ON", "STATIC OFF");
 
     const sendButton = document.getElementById("btn-clock-send");
-    sendButton.textContent = appState.midi.clock.sendEnabled ? "ON" : "OFF";
-    sendButton.style.color = appState.midi.clock.sendEnabled ? "#9ece6a" : "#a9b1d6";
+    setToggleState(sendButton, appState.midi.clock.sendEnabled, "ON", "OFF");
 
     const recvButton = document.getElementById("btn-clock-recv");
-    recvButton.textContent = appState.midi.clock.receiveEnabled ? "ON" : "OFF";
-    recvButton.style.color = appState.midi.clock.receiveEnabled ? "#9ece6a" : "#a9b1d6";
+    setToggleState(recvButton, appState.midi.clock.receiveEnabled, "ON", "OFF");
 
     const regrowthButton = document.getElementById("btn-regrowth-toggle");
-    regrowthButton.textContent = appState.regrowthNum > 0 ? "REGROWTH ON" : "REGROWTH OFF";
-    regrowthButton.style.color = appState.regrowthNum > 0 ? "#9ece6a" : "#a9b1d6";
+    setToggleState(regrowthButton, appState.regrowthNum > 0, "REGROWTH ON", "REGROWTH OFF");
 
     const playButton = document.getElementById("play-btn");
     if (appState.midi.clock.receiveEnabled && !appState.midi.clock.receiveInputId) {
@@ -413,16 +444,15 @@ export function renderUI(appState, _uiState, engine) {
     } else {
         playButton.textContent = appState.playing ? "STOP SEQUENCER" : "RUN SEQUENCER";
     }
-    playButton.style.color = appState.playing ? "#f7768e" : "#a9b1d6";
+    playButton.classList.toggle("is-playing", appState.playing);
     playButton.disabled = appState.midi.clock.receiveEnabled && !appState.midi.clock.receiveInputId;
 
     const bpmSlider = document.getElementById("slider-speed");
     bpmSlider.disabled = appState.midi.clock.receiveEnabled;
-    bpmSlider.style.opacity = appState.midi.clock.receiveEnabled ? "0.45" : "1";
+    bpmSlider.classList.toggle("is-disabled-visual", appState.midi.clock.receiveEnabled);
 
     const inputGroup = document.getElementById("clock-input-group");
-    inputGroup.style.display = appState.midi.clock.receiveEnabled ? "block" : "none";
-
+    inputGroup.classList.toggle("is-hidden", !appState.midi.clock.receiveEnabled);
 }
 
 export function readIntInput(id, fallback) {

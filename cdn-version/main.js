@@ -16,7 +16,7 @@ let initializationPromise = null;
 
 const engine = new PhysicsEngine(state, () => {
     render();
-}, handleCollision);
+});
 
 const renderer = new CanvasRenderer(canvas, engine, state);
 
@@ -101,6 +101,14 @@ function stopInternalLoop() {
     }
 }
 
+function runEngineStep(time) {
+    const stepResult = engine.tick(time);
+    stepResult.events.forEach((event) => {
+        midi.trigger(event.type, event.time, event);
+    });
+    return stepResult;
+}
+
 function hasAttachedClockInput() {
     return Boolean(clockReceiver && clockReceiver.input);
 }
@@ -108,7 +116,7 @@ function hasAttachedClockInput() {
 function attachClockReceiver() {
     if (!clockReceiver) {
         clockReceiver = new MidiClockReceiver(
-            () => engine.tick(Tone.now()),
+            () => runEngineStep(Tone.now()),
             () => {
                 engine.pulseCount = 0;
                 engine.resetTimingPhases();
@@ -211,9 +219,9 @@ function startTransport() {
     engine.pulseCount = 0;
     engine.resetTimingPhases();
     loopId = Tone.Transport.scheduleRepeat((time) => {
-        engine.tick(time);
+        const stepResult = runEngineStep(time);
         if (state.midi.clock.sendEnabled) {
-            sendClockTick(midi.getSelectedOutput(), time, engine.pulseCount === 1);
+            sendClockTick(midi.getSelectedOutput(), time, stepResult.pulseCount === 1);
         }
     }, "16n");
     Tone.Transport.start();
@@ -289,10 +297,6 @@ function bindInteractionBootstrap() {
     ["pointerdown", "keydown", "touchstart"].forEach((eventName) => {
         window.addEventListener(eventName, bootstrap, { passive: true });
     });
-}
-
-function handleCollision(type, time, context) {
-    midi.trigger(type, time, context);
 }
 
 function updateGridFromInputs() {
@@ -545,6 +549,16 @@ function bindEvents() {
             }
         });
         engine.setRegrowth(state.regrowthNum, state.regrowthDen);
+        render();
+    });
+
+    document.getElementById("btn-mono-toggle").addEventListener("click", () => {
+        update((draft) => {
+            draft.midi.monophonic = !draft.midi.monophonic;
+        });
+        if (state.midi.monophonic) {
+            midi.stopAll();
+        }
         render();
     });
 

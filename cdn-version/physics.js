@@ -53,10 +53,9 @@ export class Traveler {
 }
 
 export class PhysicsEngine {
-    constructor(state, commit, onCollision) {
+    constructor(state, commit) {
         this.state = state;
         this.commit = commit;
-        this.onCollision = onCollision;
         this.cols = state.grid.cols;
         this.rows = state.grid.rows;
         this.offsetV = state.grid.offV;
@@ -270,6 +269,7 @@ export class PhysicsEngine {
     tick(time) {
         this.syncGlobalsFromState();
         this.pulseCount++;
+        const events = [];
 
         if (this.regrowthStepInterval !== null && this.nextRegrowthPulse !== null && this.pulseCount >= this.nextRegrowthPulse) {
             this.fillGrid();
@@ -326,7 +326,9 @@ export class PhysicsEngine {
                 nextX = traveler.x + traveler.dx;
                 traveler.impactAge = 6;
                 traveler.impactType = "kick";
-                this.onCollision("kick", time, {
+                events.push({
+                    type: "kick",
+                    time,
                     baseVelocity: dynamicVol * 127,
                     wallType: "short"
                 });
@@ -338,7 +340,9 @@ export class PhysicsEngine {
                 nextY = traveler.y + traveler.dy;
                 traveler.impactAge = 6;
                 traveler.impactType = "kick";
-                this.onCollision("kick", time, {
+                events.push({
+                    type: "kick",
+                    time,
                     baseVelocity: dynamicVol * 127,
                     wallType: "long"
                 });
@@ -370,7 +374,9 @@ export class PhysicsEngine {
                         }
                     }
 
-                    this.onCollision("dot", time, {
+                    events.push({
+                        type: "dot",
+                        time,
                         dx: traveler.dx,
                         dy: traveler.dy,
                         isMuted,
@@ -384,7 +390,9 @@ export class PhysicsEngine {
                     traveler.hasInteracted = true;
                     if (traveler.state === "POTENTIAL") traveler.state = "ACTIVE";
 
-                    this.onCollision("strings", time, {
+                    events.push({
+                        type: "strings",
+                        time,
                         dx: traveler.dx,
                         dy: traveler.dy,
                         noteMode: Math.abs(traveler.x + traveler.y) % 7,
@@ -399,6 +407,11 @@ export class PhysicsEngine {
                 }
             }
         });
+
+        return {
+            pulseCount: this.pulseCount,
+            events
+        };
     }
 
     clickGrid(clientX, clientY, button, canvas) {

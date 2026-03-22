@@ -1,441 +1,392 @@
-# MIDI Mapping and MIDI Clock Sync for Geometric Sequencer
+# Make CDN Timing Explicit: Hidden State, Discrete Events, and Transport-Locked Output
 
 This ExecPlan is a living document. The sections `Progress`, `Surprises & Discoveries`, `Decision Log`, and `Outcomes & Retrospective` must be kept up to date as work proceeds.
 
+There is no repository-level `PLANS.md` checked into this repository at the time of writing, so this file is the authoritative living plan for this change.
+
 ## Purpose / Big Picture
 
-After this change, the CDN version of Geometric Sequencer gains three capabilities:
+After this change, the CDN version of Geometric Sequencer will have an explicit timing architecture that a new contributor can read and verify without guessing:
 
-1. **WebMidi.js Integration**: Replace raw Web MIDI API usage with `webmidi@2.0.0` loaded from CDN, matching the Neural Drum Machine (NDM) setup as closely as possible.
+- the transport in [`cdn-version/main.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/main.js) will remain the owner of musical time
+- the simulation in [`cdn-version/physics.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/physics.js) will remain the owner of hidden state
+- collisions and other note-worthy state changes will be returned as explicit event objects instead of being hidden behind callback side effects
+- the canvas redraw loop in [`cdn-version/main.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/main.js) and [`cdn-version/canvas.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/canvas.js) will continue to sample state for drawing only
 
-2. **GM-Standard MIDI Drum Mapping**: The sequencer sends GM-friendly drum notes for fixed-pitch drum events, with user-configurable note numbers for `kick` and `hat`. `strings` and `dots` remain scale-driven.
+What the user will be able to observe after implementation:
 
-3. **Bidirectional MIDI Clock**: The sequencer can both send MIDI clock and follow incoming MIDI clock from a DAW or hardware sequencer.
-
-**What the user can do after implementation:**
-- Start the sequencer, select a MIDI output, and hear a DAW drum rack respond immediately to GM-friendly drum notes.
-- Change the kick note from 36 to 35 in the UI and hear the difference instantly.
-- Enable "Send Clock," start the sequencer, and observe an external DAW in External Sync follow the sequencer BPM.
-- Enable "Receive Clock," select a clock input port, press play in the DAW, and observe the sequencer start, stop, and follow tempo changes.
-
----
+1. Start the app, press Play, and see motion on screen while hearing MIDI events stay aligned to the transport.
+2. Enable incoming MIDI clock, press play on an external sequencer or DAW, and see the app follow that clock without running a second internal scheduler in parallel.
+3. Read the code and see a clean boundary between “advance the simulation” and “emit note events,” instead of having to infer timing behavior from nested callbacks.
+4. Run the validation commands in this document and observe concrete outputs that show the timing path is working.
 
 ## Progress
 
-- [/] Rewrite the Vite/TypeScript ExecPlan for a CDN-only plain JS architecture and get user approval.
-- [ ] Create the standalone CDN app shell in `cdn-version/`.
-- [ ] Add CDN script tags for `Tone`, `Tonal`, and `WebMidi`.
-- [ ] Create a plain mutable `state` object and direct render/update wiring.
-- [ ] Create `midi-output.js` using the global `WebMidi` object.
-- [ ] Add GM drum mapping to state and MIDI trigger logic.
-- [ ] Add note mapping UI controls.
-- [ ] Create `midi-clock.js` with clock sender.
-- [ ] Wire clock sender into the internal `16n` scheduler.
-- [ ] Add clock receiver to `midi-clock.js`.
-- [ ] Wire clock receiver as the alternative to the internal `Tone.Transport.scheduleRepeat(..., '16n')`.
-- [ ] Add MIDI Clock UI controls.
-- [ ] Verify all three milestones end-to-end.
+- [x] (2026-03-22 08:05Z) Confirmed the current CDN runtime structure and timing entry points in `cdn-version/main.js`, `cdn-version/physics.js`, `cdn-version/midi-output.js`, and `cdn-version/state.js`.
+- [x] (2026-03-22 08:12Z) Added a root `README.md` with repository orientation, plain-language timing definitions, and run instructions.
+- [x] (2026-03-22 08:18Z) Rewrote this file as a living ExecPlan for the timing refactor instead of leaving it focused on the older “build the CDN runtime” work that is already done.
+- [x] (2026-03-22 08:33Z) Implemented explicit event-returning engine APIs in `cdn-version/physics.js`. `tick(time)` now returns `{ pulseCount, events }` instead of calling a collision callback.
+- [x] (2026-03-22 08:33Z) Replaced callback-driven collision side effects in `cdn-version/main.js` with an event-consumption path shared by internal and external clock stepping.
+- [x] (2026-03-22 08:55Z) Cleaned the highest-risk UI antipatterns in `cdn-version/ui.js` and `cdn-version/style.css`: safe select option rendering, CSS-class-based visual state, and malformed stylesheet repair.
+- [ ] Decide whether to do a full UI-layer rewrite or keep iterating on the current plain-DOM structure.
+- [ ] Add validation steps and, if practical in this repository, automated tests or a reproducible browser verification checklist for the new timing boundary.
+- [ ] Record implementation results, surprises, and retrospective notes as work completes.
 
 ## Surprises & Discoveries
 
-- `cdn-version/` currently contains planning docs only. There is no existing CDN implementation to modify, so this work must create the standalone runtime files there.
-- The current `midi-version` plan still assumes Vite, TypeScript, npm installs, and Hub/View files. Those assumptions must not be carried into the CDN implementation.
-- In the audio branch, hat audio is effectively produced on dot impact. The CDN MIDI plan must preserve that behavior instead of inventing a separate hat collision source.
+- Observation: The current app already separates visual time from musical time more cleanly than the earlier discussion suggested.
+  Evidence: `cdn-version/main.js` uses `requestAnimationFrame(drawLoop)` for drawing and `Tone.Transport.scheduleRepeat((time) => { engine.tick(time); ... }, "16n")` for musical stepping.
+
+- Observation: The hidden state is already rich and mostly local to the physics engine.
+  Evidence: `cdn-version/physics.js` stores traveler positions, life, age, pulse counters, regrowth phase, and emitter phase in `PhysicsEngine`.
+
+- Observation: The main remaining architecture problem is not “everything is continuous” but “the event boundary is implicit.”
+  Evidence: `PhysicsEngine.tick(time)` calls `this.onCollision(...)` directly for `kick`, `dot`, and `strings` events instead of returning a list of event objects.
+
+- Observation: The older plan in this file no longer matches repository reality because the CDN app shell and MIDI clock support already exist.
+  Evidence: `cdn-version/index.html`, `cdn-version/main.js`, `cdn-version/midi-clock.js`, and `cdn-version/midi-output.js` are already present and wired together.
+
+- Observation: The minimal safe refactor was to keep the method name `tick(time)` and change its return value, rather than renaming the method during the same change.
+  Evidence: Both internal scheduling and external MIDI clock stepping already call `engine.tick(...)`, so preserving the name reduced touch points while still making the event boundary explicit.
+
+- Observation: The biggest UI risks were not visual style choices but unsafe DOM writes and style state leaking across JS, HTML, and CSS.
+  Evidence: `ui.js` used `innerHTML` to rebuild `<select>` options from external MIDI device names and used inline styles plus `element.style.*` mutations for several stateful controls.
+
+- Observation: A malformed `.tools-grid` block in `style.css` meant the stylesheet had already drifted into a state where some declarations were easy to misread or silently ignore.
+  Evidence: The original stylesheet had a nested `.tools-grid {` block with stray declarations immediately after it.
 
 ## Decision Log
 
-- **Decision**: Use `webmidi@2.0.0` via CDN, not `webmidi@3.x` via npm.
-  **Rationale**: The CDN rewrite should copy the NDM MIDI and clock patterns as directly as possible. NDM uses the global `WebMidi` object from `webmidi@2.0.0`, so we adopt the same runtime model.
-  **Date**: 2026-03-22
+- Decision: Keep the transport as the sole owner of musical time.
+  Rationale: A single timing owner avoids drift and makes incoming MIDI clock support tractable. The internal scheduler and external MIDI clock must never both decide note timing at the same time.
+  Date/Author: 2026-03-22 / Codex
 
-- **Decision**: All runtime dependencies must be served via CDN.
-  **Rationale**: "CDN only" applies to the whole runtime, not just WebMidi. `Tone` and `Tonal` must also be loaded from CDN instead of npm or bundler imports.
-  **Date**: 2026-03-22
+- Decision: Keep `requestAnimationFrame` as a draw-only loop.
+  Rationale: The browser redraw loop is good for visual sampling but not authoritative enough for note timing. This repository already has the right split, so the refactor should preserve it.
+  Date/Author: 2026-03-22 / Codex
 
-- **Decision**: The CDN app uses plain state and direct DOM wiring, not the Magenta Hub/View hierarchy.
-  **Rationale**: Earlier direction was to simplify the architecture to a plain mutable state object, keep the physics/canvas/MIDI logic, and drop the class-heavy Hub/View layer.
-  **Date**: 2026-03-22
+- Decision: Refactor the physics engine to return explicit event objects instead of relying on a collision callback.
+  Rationale: This makes the timing boundary visible in code, easier to test, and easier to explain to the next contributor. It also keeps the engine focused on state evolution instead of MIDI delivery details.
+  Date/Author: 2026-03-22 / Codex
 
-- **Decision**: Hat MIDI is emitted on dot impacts.
-  **Rationale**: This matches the audio version's behavior more closely. The current MIDI branch has a dead `hat` output path but no hat collision source.
-  **Date**: 2026-03-22
+- Decision: Keep continuous-looking simulation state inside the engine, but emit note events only at transport-approved step boundaries.
+  Rationale: This gives the app room for richer motion without letting note timing drift away from musical structure.
+  Date/Author: 2026-03-22 / Codex
 
-- **Decision**: Clock output uses the same port as note output.
-  **Rationale**: Simpler and consistent with typical hardware workflows. This can be split later if needed.
-  **Date**: 2026-03-22
+- Decision: Rewrite this document around the timing refactor instead of preserving the older CDN bootstrap plan.
+  Rationale: An execution plan is only useful if it matches the current repository state. The bootstrap plan had already been substantially implemented.
+  Date/Author: 2026-03-22 / Codex
 
-- **Decision**: External clock fully replaces the internal `16n` scheduler when active.
-  **Rationale**: Running two timing sources causes drift. This follows the NDM pattern directly.
-  **Date**: 2026-03-22
+- Decision: Keep the engine step method named `tick(time)` for now, but change it to return `{ pulseCount, events }`.
+  Rationale: This achieves the architecture goal with the smallest behavioral surface change. Renaming can still happen later once the new contract has settled.
+  Date/Author: 2026-03-22 / Codex
+
+- Decision: Fix the highest-risk UI antipatterns now, but defer a full UI rewrite.
+  Rationale: Replacing unsafe select rendering and moving visual state into CSS classes improves safety and maintainability immediately. A full rewrite would touch template structure, render flow, and event binding together, which is a larger task that deserves its own milestone.
+  Date/Author: 2026-03-22 / Codex
 
 ## Outcomes & Retrospective
 
-_(Will be written after implementation.)_
-
----
+- 2026-03-22: Documentation outcome only. The repository now has a root `README.md` that explains the current timing model in plain English, and this plan now matches the actual next change. Code implementation of the timing refactor is still pending.
+- 2026-03-22: Milestone 1 implementation outcome. `cdn-version/physics.js` now returns explicit event objects from `tick(time)`, and `cdn-version/main.js` consumes those events through a shared `runEngineStep(time)` helper. Browser-level behavioral verification is still pending.
+- 2026-03-22: UI maintenance outcome. The current UI layer is still plain DOM and still has a large `mountApp()` / `renderUI()` surface, but the most important hazards were reduced without a destabilizing rewrite. The remaining cleanup should be planned as a separate UI milestone.
 
 ## Context and Orientation
 
-### The two projects
+This repository contains multiple versions of the same instrument. The current work is only about the plain-browser build under [`cdn-version/`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version).
 
-**Geometric Sequencer CDN target**
-Location: `d:\github_repos\music-making-and-code\geometric-sequencer\cdn-version\`
-Build/run model: Plain HTML, CSS, and JavaScript served from a local HTTP/HTTPS server. No bundler, no TypeScript, no npm runtime installs.
-Architecture target: A plain `state` object plus direct DOM event handlers, direct render functions, a `requestAnimationFrame` visual loop, and `Tone.Transport` for internal `16n` scheduling.
+Key files:
 
-**Neural Drum Machine (reference)**
-Location: `d:\Github Repos 1\music-projects\neural-drum-machine\neural-drum-machine\`
-Build: Plain JS, CDN script tags, no bundler.
-MIDI: Uses `webmidi@2.0.0` for all MIDI I/O and MIDI clock send/receive.
+- [`cdn-version/index.html`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/index.html): the browser entry page that loads CSS, CDN libraries, and `main.js`.
+- [`cdn-version/main.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/main.js): application startup, transport control, MIDI clock hookup, and the draw loop.
+- [`cdn-version/physics.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/physics.js): the simulation engine that owns travelers, grid cells, pulse counters, emitter timing, and collision checks.
+- [`cdn-version/midi-output.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/midi-output.js): the MIDI sender that turns logical event types such as `kick`, `dot`, and `strings` into actual MIDI notes.
+- [`cdn-version/midi-clock.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/midi-clock.js): helpers for sending MIDI clock pulses and following an external MIDI clock source.
+- [`cdn-version/canvas.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/canvas.js): canvas drawing code.
+- [`cdn-version/state.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/state.js): shared mutable state for UI settings and transport state.
+- [`cdn-version/ui.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/ui.js): screen controls and DOM updates.
 
-### Required CDN dependencies
+Terms used in this plan:
 
-The CDN implementation must load these libraries in `index.html` before the local app entry code:
+- **Transport**: the repeating clock that decides musical step timing. In this repository it is either the internal `Tone.Transport` scheduler or an external MIDI clock source routed through `MidiClockReceiver` in [`cdn-version/midi-clock.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/midi-clock.js).
+- **Hidden state**: internal simulation values that affect behavior but are not the same thing as note output. In this repository that means traveler position, life, direction, pulse counters, regrowth state, and emitter phase state in [`cdn-version/physics.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/physics.js).
+- **Discrete event**: a note-worthy thing that happens at a distinct moment, such as a wall hit or a traveler hitting a dot cell or cross cell. In this repository those events currently map to `kick`, `dot`, and `strings`.
+- **Sampling**: reading the latest state at regular times. In this repository, the draw loop samples engine state on each animation frame.
+- **Discretization**: updating or evaluating a process in fixed steps. In this repository, the engine advances on sixteenth-note transport steps.
+- **Quantization**: rounding values into bins. In this repository it is relevant when timing or interval settings are intentionally rounded to a grid, such as the step interval logic in [`cdn-version/physics.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/physics.js).
 
-```html
-<script src="https://cdn.jsdelivr.net/npm/tone@14.8.49/build/Tone.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/tonal@6.4.2/browser/tonal.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/webmidi@2.0.0/webmidi.min.js"></script>
-<script type="module" src="./main.js"></script>
-```
+Current architecture in plain language:
 
-These expose the globals `Tone`, `Tonal`, and `WebMidi`.
+1. `Tone.Transport.scheduleRepeat(..., "16n")` in [`cdn-version/main.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/main.js) calls `engine.tick(time)` when the app is using its internal clock.
+2. `MidiClockReceiver` in [`cdn-version/midi-clock.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/midi-clock.js) also ends up calling `engine.tick(Tone.now())` when the app is slaved to external MIDI clock.
+3. Inside `tick(time)` in [`cdn-version/physics.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/physics.js), the engine advances traveler state and directly calls `this.onCollision(...)` when note-worthy collisions happen.
+4. `main.js` passes those collisions to `midi.trigger(...)` in [`cdn-version/midi-output.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/midi-output.js).
+5. Separately, `requestAnimationFrame(drawLoop)` in [`cdn-version/main.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/main.js) redraws the canvas.
 
-### Runtime constraints
-
-- The app must be served from `localhost` or another secure context. `file://` is not a supported execution mode for Web MIDI.
-- No TypeScript files, Vite config, npm install steps, `env.d.ts`, or package-driven runtime assumptions may appear in the CDN plan.
-- The implementation must be created under `cdn-version/`, not layered on top of `midi-version/`.
-
----
-
-## Target Architecture
-
-The CDN implementation will create a standalone app with these local files:
-
-- `index.html`: layout, CDN `<script>` tags, and app mount points
-- `style.css`: styles copied/adapted from the current UI
-- `main.js`: bootstraps state, DOM bindings, MIDI init, transport, and render loop
-- `state.js`: exports the mutable `state` object and helper update functions
-- `ui.js`: renders controls and binds UI events to state updates
-- `physics.js`: traveler simulation, internal `16n` tick scheduling, collision generation
-- `midi-output.js`: WebMidi enable/init, port refresh, output selection, note sending, panic
-- `midi-clock.js`: clock sender and receiver utilities
-- `canvas.js`: canvas rendering for grid, travelers, flashes, and overlays
-
-State is a plain object, not a Hub instance. At minimum, `state.midi` must contain:
-
-```javascript
-midi: {
-  selectedOutputId: null,
-  availableOutputs: [],
-  availableInputs: [],
-  channels: { kick: 9, hat: 9, strings: 0, dots: 1 },
-  velocities: { kick: 100, hat: 70, strings: 90, dots: 90 },
-  durationMs: 100,
-  noteMap: { kick: 36, hat: 42 },
-  clock: {
-    sendEnabled: false,
-    receiveEnabled: false,
-    receiveInputId: null
-  }
-}
-```
-
-The render/update model is:
-
-1. UI handlers mutate `state`
-2. A central `renderUI()` reflects the latest state into the DOM
-3. `Tone.Transport.scheduleRepeat(..., '16n')` drives the internal physics clock when not slaved
-4. `requestAnimationFrame` drives visual redraws
-5. Physics emits collision events, and MIDI output is triggered directly from those collisions
-
----
-
-## Antipattern Analysis
-
-These are the patterns in the current MIDI branch that the CDN implementation must not copy forward.
-
-### 1. Raw byte manipulation instead of library calls
-**Current pattern**: Manual `NOTE_ON` / `NOTE_OFF` byte arrays.
-**NDM pattern**: `output.playNote(...)`
-
-**Fix**: Use `WebMidi` note helpers for note output and built-in clock helpers for transport sync.
-
-### 2. Manual clock bridging math
-**Current pattern**: Bridge `Tone` time to `performance.now()` manually.
-**NDM pattern**: `let delay = (time - Tone.now()) * 1000;` then `time: '+delay'`
-
-**Fix**: Stay inside the `Tone` + `WebMidi` timing model. Use delay strings or WebMidi-native scheduling.
-
-### 3. Port management via array index instead of stable device ID
-**Current pattern**: Device selection by numeric position in the output list.
-**NDM pattern**: `output.id` / `input.id` + `WebMidi.getOutputById()` / `WebMidi.getInputById()`
-
-**Fix**: Store stable string IDs in state and re-resolve devices after every refresh.
-
-### 4. No MIDI input enumeration
-**Current pattern**: Output-only enumeration.
-**NDM pattern**: Enumerates both outputs and inputs.
-
-**Fix**: Build both output and input selectors on every device refresh.
-
-### 5. Hardcoded drum note numbers in trigger logic
-**Current pattern**: Fixed note numbers buried in a switch.
-**NDM pattern**: Central drum-note lookup (`midiDrums`)
-
-**Fix**: Put `kick` and `hat` note numbers in `state.midi.noteMap` with GM defaults.
-
-### 6. Missing hot-plug rebuild logic
-**Current pattern**: Minimal raw API `statechange` handling.
-**NDM pattern**: `WebMidi.addListener('connected', ...)` and `WebMidi.addListener('disconnected', ...)`
-
-**Fix**: Rebuild both output and input lists on every connect/disconnect event.
-
-### 7. Dead `hat` output path
-**Current pattern**: MIDI output code supports `hat`, but physics never emits a hat collision event.
-
-**Fix**: Dot impacts trigger both the scale-driven dot MIDI note and the mapped hat MIDI note, preserving the audio-version behavior.
-
----
+The refactor in this plan does not change the user-facing instrument concept. It changes the code boundary so the timing model is explicit.
 
 ## Plan of Work
 
-### Foundation: Create the CDN Runtime Surface
+### Milestone 1: Make the event boundary explicit without changing behavior
 
-**Scope**: Create the standalone runtime files in `cdn-version/` and wire up CDN-served globals.
+Goal: convert the physics engine from “advance state and immediately call a collision callback” to “advance state and return a list of events.” At the end of this milestone, the sequencer should behave the same to the user, but the note event boundary will be visible in the code.
 
-**What exists at the end**: `cdn-version/` can be served as a static app shell with global `Tone`, `Tonal`, and `WebMidi` available to local JS files.
+Work:
 
-#### File changes
+- In [`cdn-version/physics.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/physics.js), replace the constructor dependency on `onCollision` with an internal event buffer or a local array built during each step.
+- In [`cdn-version/physics.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/physics.js), rename `tick(time)` to a clearer step-oriented name such as `advanceStep(time)` or keep `tick(time)` but make it return an object. The returned object must contain at least:
+  - `events`: an array of event objects
+  - `pulseCount`: the current pulse number after stepping
+- Define a stable event object shape in [`cdn-version/physics.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/physics.js). Each event object should include:
+  - `type`: one of `"kick"`, `"dot"`, or `"strings"`
+  - `time`: the transport time for note scheduling
+  - `baseVelocity`
+  - any existing event-specific fields already used by [`cdn-version/midi-output.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/midi-output.js), such as `dx`, `dy`, `isMuted`, `noteMode`, or `wallType`
+- In [`cdn-version/main.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/main.js), replace the current collision callback path with code that calls the engine step function, reads `result.events`, and passes each event to `midi.trigger(...)`.
+- Keep the transport scheduling exactly as it is for this milestone. The purpose here is boundary clarity, not timing policy change.
 
-##### [NEW] `index.html`
+Result:
 
-- Create the app shell HTML.
-- Add the three required CDN `<script>` tags for `Tone`, `Tonal`, and `WebMidi`.
-- Load `main.js` as the local app entry.
-- Include placeholders for the sidebar controls, canvas, and status overlay.
+- The engine will become a pure owner of hidden state plus event extraction.
+- MIDI output will become an explicit consumer of returned events.
+- A novice reader will be able to follow the timing path in order: transport -> engine step -> event list -> MIDI trigger.
 
-##### [NEW] `style.css`
+Proof:
 
-- Port the existing UI look and feel needed by the MIDI controls, note mapping card, clock controls, canvas wrapper, and status overlay.
+- Run the app and confirm that pressing Play still produces moving travelers and MIDI notes.
+- Read the step site in [`cdn-version/main.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/main.js) and verify that the returned event list is consumed there.
 
-##### [NEW] `state.js`
+### Milestone 2: Record explicit step time and support richer hidden state safely
 
-- Export the plain mutable `state` object.
-- Export helper functions for shallow/nested updates as plain JS utilities.
-- Do not recreate the Hub/View abstraction.
+Goal: give the engine explicit timing state so future work can support more detailed motion without letting note timing drift away from the transport.
 
-##### [NEW] `main.js`
+Work:
 
-- Bootstrap state, physics, MIDI output, clock helpers, canvas renderer, UI render, and DOM event binding.
-- Start the `requestAnimationFrame` visual loop.
-- Keep `Tone.Transport` available for the internal `16n` scheduler.
+- In [`cdn-version/physics.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/physics.js), add explicit engine timing fields such as `lastStepTime` and keep the existing `pulseCount`.
+- If needed, add a derived `stepDurationSeconds` or similar helper that is computed from transport time but does not replace the transport as the timing authority.
+- Keep traveler motion and collision decisions aligned to the existing step boundaries for now. Do not add a free-running note scheduler inside the engine.
+- Add comments in [`cdn-version/physics.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/physics.js) where the hidden-state and event boundary could later support sub-step motion or interpolation for visuals.
 
----
+Result:
 
-### Milestone 1: WebMidi.js Integration + GM Note Mapping
+- The engine will explicitly know when the last musical step happened.
+- Future contributors will have a safe place to add richer motion logic without turning note timing into guesswork.
 
-**Scope**: Replace raw MIDI handling with CDN-loaded `WebMidi`, add stable port ID handling, add GM drum mapping controls, and preserve the audio-version collision behavior.
+Proof:
 
-**What exists at the end**: MIDI notes are sent with `output.playNote(...)`, device selection uses stable IDs, both outputs and inputs are visible, and kick/hat mapping can be changed in the UI.
+- Start the app with internal clock and with external MIDI clock.
+- Observe that note timing still follows the active transport source and that the app does not run two timing loops for notes.
 
-#### File changes
+### Milestone 3: Validate the new boundary and document the behavior
 
-##### [NEW] `midi-output.js`
+Goal: make the refactor easy to verify by a human and difficult to misunderstand later.
 
-Implement:
+Work:
 
-- `enableMidi()`
-  - Calls `WebMidi.enable(err => { ... })`
-  - Shows a clear error if MIDI is unavailable
-- `refreshMidiDevices()`
-  - Reads `WebMidi.outputs` and `WebMidi.inputs`
-  - Stores arrays of `{ id, name }` in `state.midi.availableOutputs` and `state.midi.availableInputs`
-  - Restores the selected output by ID if still present
-- `selectOutput(outputId)`
-  - Resolves the device with `WebMidi.getOutputById(outputId)`
-  - Falls back to `null` if the device disappeared
-- `triggerCollisionMidi(type, time, context)`
-  - Uses `delay = (time - Tone.now()) * 1000`
-  - Uses `output.playNote(...)`
-  - `kick` uses `state.midi.noteMap.kick`
-  - `strings` remains scale-driven
-  - `dots` triggers the scale-driven dot note
-  - dot impacts also send the mapped hat note using `state.midi.noteMap.hat`
-- `stopAllNotes()`
-  - Sends all-notes-off behavior when playback stops
+- Update [`README.md`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/README.md) if the final implementation names differ from the names proposed here.
+- Add any small targeted automated tests that are practical in this repository. If automated browser tests are not practical yet, add a short manual verification checklist to this plan and keep it current.
+- Record implementation outcomes and evidence in the `Progress`, `Surprises & Discoveries`, `Decision Log`, and `Outcomes & Retrospective` sections of this plan.
 
-Register hot-plug listeners:
+Result:
 
-```javascript
-WebMidi.addListener('connected', refreshMidiDevices);
-WebMidi.addListener('disconnected', refreshMidiDevices);
+- The code and the documentation will describe the same timing architecture.
+- A future contributor will be able to verify behavior without reverse engineering the runtime.
+
+Proof:
+
+- Run the validation commands in the `Validation and Acceptance` section.
+- Check that the observed behavior matches the acceptance list below.
+
+### Deferred UI Follow-up
+
+This is not part of the timing refactor’s critical path, but it should be tracked explicitly because the UI layer still has structural debt.
+
+Work that remains if the repository chooses a fuller UI rewrite:
+
+- Break the large `mountApp()` template in [`cdn-version/ui.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/ui.js) into card-level builders such as transport, MIDI/clock, emitters, scale, note mapping, and tools.
+- Replace repeated `document.getElementById(...)` lookups in `renderUI()` with cached element references captured once after `mountApp()`.
+- Group visual state behind semantic classes instead of direct element mutation whenever possible.
+- Decide whether the app should keep the current “full imperative render pass” approach or move to a small internal view model with per-section render functions.
+
+Observable outcome if this deferred work is done later:
+
+- A contributor should be able to edit one UI card without scanning a single giant template string and one giant render function.
+- Device selection, slider interaction, and focus behavior should remain stable while the rest of the UI updates.
+
+## Concrete Steps
+
+All commands below assume the working directory is the repository root:
+
+```bash
+cd /mnt/d/github_repos/music-making-and-code/geometric-sequencer
 ```
 
-##### [MODIFY] `state.js`
+1. Inspect the current CDN files before editing:
 
-Ensure `state.midi` includes:
-
-```javascript
-selectedOutputId: null,
-availableOutputs: [],
-availableInputs: [],
-noteMap: { kick: 36, hat: 42 },
-clock: {
-  sendEnabled: false,
-  receiveEnabled: false,
-  receiveInputId: null
-}
+```bash
+sed -n '1,260p' cdn-version/main.js
+sed -n '1,320p' cdn-version/physics.js
+sed -n '1,260p' cdn-version/midi-output.js
 ```
 
-##### [NEW or MODIFY] `ui.js`
+Expected signs of the pre-refactor code:
 
-- Add the MIDI output selector
-- Add note duration control
-- Add channel routing controls
-- Add a "Note Mapping" card with:
-  - `#map-kick`
-  - `#map-hat`
-- Bind all controls directly to state updates
-- Store output selection as a string ID, never as an integer index
+```text
+engine.tick(time)
+this.onCollision("kick", time, ...)
+this.onCollision("dot", time, ...)
+this.onCollision("strings", time, ...)
+```
 
-**Acceptance**:
-1. Serve `cdn-version/` from a local HTTP/HTTPS server.
-2. Open the browser and allow MIDI.
-3. Verify the output dropdown populates.
-4. Verify the input list also populates.
-5. Start the sequencer and verify notes arrive in the DAW.
-6. Change kick note to 35 and verify outgoing kick notes change.
-7. Re-plug a MIDI device and verify the selectors rebuild without a page reload.
+2. Implement the event-returning engine refactor described in `Plan of Work`.
 
----
+3. Start a local server so the browser can load the CDN app correctly:
 
-### Milestone 2: MIDI Clock Output (Sender)
+```bash
+python3 -m http.server 8080
+```
 
-**Scope**: Emit MIDI clock on the selected note output when clock send is enabled. Send 6 pulses per `16n` tick, plus Start and Stop messages.
+Expected terminal output:
 
-**What exists at the end**: External gear can slave to the sequencer tempo.
+```text
+Serving HTTP on 0.0.0.0 port 8080 (http://0.0.0.0:8080/) ...
+```
 
-#### File changes
+4. Open `http://localhost:8080/cdn-version/` in a browser.
 
-##### [NEW] `midi-clock.js`
+5. Verify internal clock mode:
 
-Add:
+- Press the power or transport control that initializes audio and MIDI.
+- Press Play.
+- Confirm the canvas animates.
+- Confirm note events still fire on traveler impacts if a MIDI output is selected.
 
-- `sendClockTick(output, time, isFirst)`
-  - Directly adapted from the NDM `startSendingMidiClock()` logic
-  - Computes 6 evenly spaced pulses across one `16n`
-  - Sends `output.sendStart(...)` once on the first tick
-  - Sends `output.sendClock(...)` for each pulse
-- `sendClockStop(output)`
-  - Sends `output.sendStop()`
+6. Verify external clock mode:
 
-##### [MODIFY] `physics.js`
+- Enable Receive Clock in the UI.
+- Select a MIDI clock input.
+- Start the external DAW or hardware sequencer.
+- Confirm the app begins advancing only when the external clock starts.
+- Confirm the app stops when the external clock stops.
 
-- Keep the internal scheduler as `Tone.Transport.scheduleRepeat(tick, '16n')` when not slaved.
-- After collision processing in `tick(time)`, if `state.midi.clock.sendEnabled` and an output is selected:
-  - call `sendClockTick(selectedOutput, time, pulseCount === 1)`
-- In `stop()`, if clock send is enabled and an output is selected:
-  - call `sendClockStop(selectedOutput)`
+7. Inspect the git diff to confirm the architectural boundary is obvious:
 
-##### [MODIFY] `ui.js`
+```bash
+git diff -- README.md cdn-version/implementation_plan.md cdn-version/main.js cdn-version/physics.js
+```
 
-Add a "MIDI Clock" card with:
+Expected signs of success in the diff:
 
-- `#btn-clock-send`
-- `#btn-clock-recv`
-- `#midi-clock-input-select`
+```text
+- constructor(state, commit, onCollision)
++ constructor(state, commit)
 
-Render behavior:
+- this.onCollision("dot", time, { ... })
++ events.push({ type: "dot", time, ... })
 
-- Send toggle shows `ON` / `OFF`
-- Receive toggle shows `ON` / `OFF`
-- Clock input selector is only visible when receive mode is enabled
++ const stepResult = engine.advanceStep(time)
++ stepResult.events.forEach((event) => midi.trigger(event.type, event.time, event))
+```
 
-**Acceptance**:
-1. Enable Send Clock.
-2. Start the sequencer at 120 BPM.
-3. Verify a DAW in External Sync follows playback and tempo.
-4. Change BPM to 140 and verify the follower updates.
-5. Stop the sequencer and verify the follower stops.
-
----
-
-### Milestone 3: MIDI Clock Input (Receiver)
-
-**Scope**: Replace the internal `16n` scheduler with incoming MIDI clock when receive mode is enabled.
-
-**What exists at the end**: The sequencer can slave to a DAW or hardware clock source.
-
-#### File changes
-
-##### [MODIFY] `midi-clock.js`
-
-Add `MidiClockReceiver` with WebMidi v2 listener syntax:
-
-- `attach(input)`
-  - `input.addListener('start', 'all', ...)`
-  - `input.addListener('stop', 'all', ...)`
-  - `input.addListener('clock', 'all', ...)`
-- Every 6 clock messages:
-  - call `onTick()`
-- Every 12 clock messages:
-  - estimate BPM from elapsed time
-  - call `onBpmChange(bpm)`
-- `detach()`
-  - removes all three listeners and resets counters
-
-##### [MODIFY] `physics.js`
-
-- Create one `MidiClockReceiver` instance during initialization
-- In `start()`:
-  - if receive mode is enabled and `receiveInputId` exists:
-    - do not schedule `Tone.Transport.scheduleRepeat`
-    - start `Tone.Transport` only for `Tone.Time` calculations if needed
-    - resolve the selected input with `WebMidi.getInputById(receiveInputId)`
-    - attach the receiver
-  - otherwise:
-    - use the normal internal `16n` scheduler
-- In `stop()`:
-  - always detach the receiver before clearing playback state
-- Receiver callbacks:
-  - `onTick`: call `tick(Tone.now())`
-  - `onStart`: set `state.playing = true`
-  - `onStop`: set `state.playing = false`
-  - `onBpmChange`: update `state.bpm` and the BPM display
-
-##### [MODIFY] `ui.js`
-
-- Populate the clock input dropdown from `state.midi.availableInputs`
-- Save selection to `state.midi.clock.receiveInputId`
-- Disable and visually dim the BPM slider while receive mode is active
-- Keep the displayed BPM synchronized with the latest externally-derived BPM
-
-**Acceptance**:
-1. Enable Receive Clock and select a MIDI input.
-2. Press play in the DAW.
-3. Verify the sequencer starts and advances from incoming clock.
-4. Change tempo in the DAW and verify the displayed BPM follows.
-5. Stop the DAW and verify the sequencer stops.
-6. Disable Receive Clock and verify the internal `16n` scheduler resumes.
-
----
+If the final implementation keeps the method name `tick(time)` instead of renaming it, the acceptance criterion is the same: the function must return event objects and `main.js` must consume them explicitly.
 
 ## Validation and Acceptance
 
-### End-to-end scenario
+Validation is complete only when a human can observe the following behaviors:
 
-1. Serve `cdn-version/` from a secure local server.
-2. Load the app and allow MIDI access.
-3. Verify output and input selectors populate from live devices.
-4. Verify kick note remapping works.
-5. Verify dot impacts produce both the mapped hat MIDI note and the scale-driven dot note.
-6. Verify Send Clock makes the DAW follow the sequencer.
-7. Verify Receive Clock makes the sequencer follow the DAW.
+1. Internal transport still works.
+   Run a local server, open `http://localhost:8080/cdn-version/`, press Play, and observe the grid animating and MIDI notes firing in time.
 
-### Recovery and idempotence
+2. External MIDI clock still works.
+   Enable Receive Clock, choose an input, start the external source, and observe the app begin stepping only from the external transport.
 
-- Re-plugging devices must rebuild both selectors and resolve devices by ID.
-- Missing or disconnected saved device IDs must fail gracefully by clearing the selection instead of selecting the wrong device.
-- Repeated enable/disable of clock receive must not leave duplicate input listeners attached.
+3. There is only one musical timing owner at a time.
+   When Receive Clock is enabled and an external source is active, the app must not also run the internal `Tone.Transport.scheduleRepeat(..., "16n")` loop for note timing.
+
+4. The event boundary is visible in code.
+   Reading [`cdn-version/main.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/main.js) should show an explicit returned event list being consumed there. Reading [`cdn-version/physics.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/physics.js) should show event objects being created there.
+
+5. Existing musical mappings still behave the same.
+   Wall hits still produce `kick` events. Dot hits still produce the dot note plus the mapped hat note. Cross hits still produce `strings` events.
+
+If automated tests are added, this section must be updated with the exact command and expected passing output. If no automated tests are added, that absence must be stated plainly in the final implementation notes.
+
+## Idempotence and Recovery
+
+- Editing `README.md` and this plan is idempotent. Re-applying these documentation changes does not damage repository state.
+- The planned code refactor should also be idempotent when reapplied carefully because it is structural, not migratory. It does not mutate saved user data or external devices.
+- Starting `python3 -m http.server 8080` is safe to retry. If port `8080` is busy, stop the old server or use another port such as `8081` and open `http://localhost:8081/cdn-version/`.
+- If the browser fails to expose MIDI devices, confirm the page is being served from `http://localhost:...` rather than opened with `file://`.
+- If the refactor breaks note output midway, the safest recovery is to inspect `git diff`, keep the event object shape aligned with `midi.trigger(...)`, and retry. Do not introduce a second timing loop as a quick fix.
+
+## Artifacts and Notes
+
+Important evidence captured during planning:
+
+```text
+Current internal scheduler in cdn-version/main.js:
+  loopId = Tone.Transport.scheduleRepeat((time) => {
+      engine.tick(time);
+      if (state.midi.clock.sendEnabled) {
+          sendClockTick(...)
+      }
+  }, "16n");
+
+Current implicit event boundary in cdn-version/physics.js:
+  this.onCollision("kick", time, {...})
+  this.onCollision("dot", time, {...})
+  this.onCollision("strings", time, {...})
+
+Current draw-only visual loop in cdn-version/main.js:
+  function drawLoop() {
+      resizeCanvas();
+      renderer.draw();
+      requestAnimationFrame(drawLoop);
+  }
+```
+
+## Interfaces and Dependencies
+
+Existing external dependencies used by the CDN app:
+
+- `Tone.js` from the CDN script tag in [`cdn-version/index.html`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/index.html): transport scheduling and time conversion.
+- `Tonal` from the CDN script tag in [`cdn-version/index.html`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/index.html): scale and note lookup in [`cdn-version/midi-output.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/midi-output.js).
+- `WebMidi` from the CDN script tag in [`cdn-version/index.html`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/index.html): MIDI device enumeration, note output, and clock I/O.
+
+Interfaces that must exist at the end of the timing refactor:
+
+- In [`cdn-version/physics.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/physics.js), the engine must expose a single step function that advances simulation state and returns event data. The final name may be `advanceStep(time)` or `tick(time)`, but it must behave like this:
+
+```js
+const stepResult = engine.advanceStep(stepTime);
+// or engine.tick(stepTime)
+
+stepResult = {
+  pulseCount: Number,
+  events: [
+    {
+      type: "kick" | "dot" | "strings",
+      time: stepTime,
+      baseVelocity: Number,
+      dx: Number,
+      dy: Number,
+      isMuted: Boolean,
+      noteMode: Number,
+      wallType: "short" | "long"
+    }
+  ]
+};
+```
+
+- In [`cdn-version/main.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/main.js), the transport callback must explicitly consume those events:
+
+```js
+const stepResult = engine.advanceStep(time);
+stepResult.events.forEach((event) => {
+  midi.trigger(event.type, event.time, event);
+});
+```
+
+- In [`cdn-version/midi-output.js`](/mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version/midi-output.js), `trigger(type, time, context)` must continue accepting the same logical event types so the refactor does not force unrelated UI or MIDI mapping changes.
+
+Revision note: 2026-03-22. This document was rewritten because the older content described creating the CDN app from scratch, but the repository already contains that app. The new plan focuses on the actual next task: making the timing boundary explicit and testable.

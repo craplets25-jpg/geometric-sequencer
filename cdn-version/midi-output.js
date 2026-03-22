@@ -118,6 +118,10 @@ export class MidiOutputManager {
         if (!this.selectedOutput || !this.enabled) return;
 
         const state = this.state;
+        if (state.midi.monophonic) {
+            this.stopAll();
+        }
+
         switch (type) {
             case "kick":
                 this.playNote(

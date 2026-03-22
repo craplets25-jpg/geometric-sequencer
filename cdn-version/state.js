@@ -12,6 +12,7 @@ export const state = {
         selectedOutputId: null,
         availableOutputs: [],
         availableInputs: [],
+        monophonic: false,
         channels: { kick: 9, hat: 9, strings: 0, dots: 1 },
         velocities: { kick: 100, hat: 70, strings: 90, dots: 90 },
         noteMap: { kick: 36, hat: 42 },

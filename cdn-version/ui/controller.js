@@ -65,12 +65,17 @@ export class UIController extends BaseView {
     }
 
     render(state) {
+        // Only take a deep snapshot of state if at least one view explicitly
+        // opts into using the previous state to avoid unnecessary cloning.
+        const needsPrevState = this.views.some((view) => view.usesPrevState);
+
         this.views.forEach((view) => {
             if (view.shouldUpdate(state, this.prevState)) {
                 view.render(state, this.prevState);
             }
         });
-        this.prevState = structuredClone(state);
+
+        this.prevState = needsPrevState ? structuredClone(state) : null;
     }
 
     getCanvas() {

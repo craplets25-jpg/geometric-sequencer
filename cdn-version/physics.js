@@ -418,7 +418,6 @@ export class PhysicsEngine {
                         time,
                         dx: traveler.dx,
                         dy: traveler.dy,
-                        noteMode: Math.abs(traveler.x + traveler.y) % 7,
                         baseVelocity: dynamicVol * 127
                     });
 

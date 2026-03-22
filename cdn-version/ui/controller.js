@@ -9,6 +9,7 @@ import { ScaleView } from "./views/scale-view.js";
 import { NoteMappingView } from "./views/note-mapping-view.js";
 import { VelocityView } from "./views/velocity-view.js";
 import { ToolsView } from "./views/tools-view.js";
+import { ExpressionView } from "./views/expression-view.js";
 
 export class UIController extends BaseView {
     constructor(root, actions) {
@@ -40,6 +41,7 @@ export class UIController extends BaseView {
         ${NoteMappingView.markup()}
         ${VelocityView.markup()}
         ${ToolsView.markup()}
+        ${ExpressionView.markup()}
       </div>
     `;
 
@@ -53,7 +55,8 @@ export class UIController extends BaseView {
             new ScaleView(this.root.querySelector('[data-view="scale"]'), this.actions),
             new NoteMappingView(this.root.querySelector('[data-view="note-mapping"]'), this.actions),
             new VelocityView(this.root.querySelector('[data-view="velocity"]'), this.actions),
-            new ToolsView(this.root.querySelector('[data-view="tools"]'), this.actions)
+            new ToolsView(this.root.querySelector('[data-view="tools"]'), this.actions),
+            new ExpressionView(this.root.querySelector('[data-view="expression"]'), this.actions)
         ];
     }
 

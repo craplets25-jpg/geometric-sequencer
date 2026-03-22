@@ -63,6 +63,17 @@ const ui = new UIController(root, {
         midi.selectOutput(portId);
         render();
     },
+    onDefaultOutputChange: async (portId) => {
+        if (!state.powered) {
+            await powerOn();
+        }
+        midi.selectOutput(portId);
+        render();
+    },
+    onFamilyOutputOverrideChange: (family, outputId) => {
+        midi.setFamilyOutputOverride(family, outputId);
+        render();
+    },
     onClockInputChange: async (inputId) => {
         if (!state.powered) {
             await powerOn();
@@ -82,6 +93,8 @@ const ui = new UIController(root, {
         update((draft) => {
             draft.midi.channels[instrument] = clamp(draft.midi.channels[instrument] + delta, 0, 15);
         });
+        midi.clearFamilyCCCache(instrument);
+        midi.resendFamilyAssignedCC(instrument);
         render();
     },
     onEmitterChange: (index, payload) => {
@@ -108,9 +121,27 @@ const ui = new UIController(root, {
         });
         render();
     },
-    onDirectionMap: (index, delta) => {
+    onDotOctaveChange: (value) => {
         update((draft) => {
-            draft.scaleParams.directionMap[index] = clamp((draft.scaleParams.directionMap[index] || 0) + delta, 0, 7);
+            draft.scaleParams.octaveOffset = Number.parseInt(value, 10);
+        });
+        render();
+    },
+    onStringOctaveChange: (value) => {
+        update((draft) => {
+            draft.scaleParams.stringOctaveOffset = Number.parseInt(value, 10);
+        });
+        render();
+    },
+    onDotDirectionMap: (index, delta) => {
+        update((draft) => {
+            draft.scaleParams.dotDirectionMap[index] = clamp((draft.scaleParams.dotDirectionMap[index] || 0) + delta, 0, 7);
+        });
+        render();
+    },
+    onStringDirectionMap: (index, delta) => {
+        update((draft) => {
+            draft.scaleParams.stringDirectionMap[index] = clamp((draft.scaleParams.stringDirectionMap[index] || 0) + delta, 0, 7);
         });
         render();
     },
@@ -137,6 +168,18 @@ const ui = new UIController(root, {
     onVelocityChange: (instrument, value) => {
         update((draft) => {
             draft.midi.velocities[instrument] = Number.parseInt(value, 10);
+        });
+        render();
+    },
+    onDurationChange: (instrument, part, delta) => {
+        update((draft) => {
+            draft.midi.durations[instrument][part] = clamp(draft.midi.durations[instrument][part] + delta, 1, 32);
+        });
+        render();
+    },
+    onPolyphonyChange: (instrument, delta) => {
+        update((draft) => {
+            draft.midi.polyphony[instrument] = clamp(draft.midi.polyphony[instrument] + delta, 1, 64);
         });
         render();
     },
@@ -181,6 +224,23 @@ const ui = new UIController(root, {
             draft[key] = clamp(draft[key] + delta, 1, 16);
         });
         engine.setLifetimeCap(state.lifetimeCapNum, state.lifetimeCapDen);
+        render();
+    },
+    onCCValueChange: (family, param, value) => {
+        update((draft) => {
+            draft.midi.ccValues[family][param] = clamp(Number.parseInt(value, 10), 0, 127);
+        });
+        midi.sendAssignedCC(family, param);
+        render();
+    },
+    onCCAssignChange: (family, param, delta) => {
+        update((draft) => {
+            const current = draft.midi.ccAssignments[family][param];
+            const next = current == null ? (delta > 0 ? 0 : 127) : clamp(current + delta, 0, 127);
+            draft.midi.ccAssignments[family][param] = next;
+        });
+        midi.clearFamilyCCCache(family);
+        midi.sendAssignedCC(family, param);
         render();
     },
     onResetAll: () => {

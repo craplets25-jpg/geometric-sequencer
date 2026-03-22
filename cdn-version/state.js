@@ -13,8 +13,29 @@ export const state = {
         availableOutputs: [],
         availableInputs: [],
         monophonic: false,
+        outputOverrides: {
+            kick: null,
+            hat: null,
+            strings: null,
+            dots: null
+        },
         channels: { kick: 9, hat: 9, strings: 0, dots: 1 },
         velocities: { kick: 100, hat: 70, strings: 90, dots: 90 },
+        durations: {
+            kick: { num: 1, den: 8 },
+            hat: { num: 1, den: 16 },
+            strings: { num: 1, den: 16 },
+            dots: { num: 1, den: 16 }
+        },
+        polyphony: { kick: 4, hat: 8, strings: 8, dots: 16 },
+        ccAssignments: {
+            strings: { resonance: null, dampening: null, pluck: null },
+            dots: { attack: null, decay: null }
+        },
+        ccValues: {
+            strings: { resonance: 96, dampening: 64, pluck: 100 },
+            dots: { attack: 20, decay: 80 }
+        },
         noteMap: { kick: 36, hat: 42 },
         clock: {
             sendEnabled: false,
@@ -25,12 +46,17 @@ export const state = {
     scaleParams: {
         scaleType: "minor",
         octaveOffset: 0,
-        directionMap: [0, 2, 4, 6]
+        dotDirectionMap: [0, 2, 4, 6],
+        stringDirectionMap: [0, 2, 4, 6],
+        stringOctaveOffset: 0
     },
     muteGap: 0,
     permanentCrosses: true,
     regrowthNum: 0,
-    regrowthDen: 4
+    regrowthDen: 4,
+    crossesLossless: false,
+    lifetimeCapNum: 4,
+    lifetimeCapDen: 4
 };
 
 const listeners = new Set();

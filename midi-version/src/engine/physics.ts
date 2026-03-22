@@ -107,8 +107,6 @@ export class PhysicsEngine extends View {
                 emittersChanged = true;
             }
         });
-        
-        if (emittersChanged) hub.setDeep('emitters', updatedEmitters);
 
         // 4. Movement & Collision
         this.travelers = this.travelers.filter(t => t.life > 0.05);
@@ -189,13 +187,18 @@ export class PhysicsEngine extends View {
             }
         });
 
-        const nextTickCount = state.tickCount + 1;
-        const changes: any = { activeCollisions: collisions, tickCount: nextTickCount };
-        if (gridChanged) {
-            changes.gridData = { dots: newDots, crosses: newCrosses };
+        // 5. Commit All Changes to Hub
+        // We use setDeep for objects/arrays to ensure REPLACEMENT instead of merging (avoids persistent deleted dots)
+        if (emittersChanged) {
+            hub.setDeep('emitters', updatedEmitters);
         }
         
-        hub.set(changes);
+        if (gridChanged) {
+            hub.setDeep('gridData.dots', newDots);
+            hub.setDeep('gridData.crosses', newCrosses);
+        }
+
+        hub.set({ activeCollisions: collisions, tickCount: state.tickCount + 1 });
 
         // SYNC TRIGGER: Bypass Hub render loop for high-precision timing
         if (collisions.length > 0) {

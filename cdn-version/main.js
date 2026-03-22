@@ -169,6 +169,20 @@ const ui = new UIController(root, {
         }
         render();
     },
+    onCrossesLosslessToggle: () => {
+        update((draft) => {
+            draft.crossesLossless = !draft.crossesLossless;
+        });
+        engine.setCrossesLossless(state.crossesLossless);
+        render();
+    },
+    onLifetimeCapAdjust: (key, delta) => {
+        update((draft) => {
+            draft[key] = clamp(draft[key] + delta, 1, 16);
+        });
+        engine.setLifetimeCap(state.lifetimeCapNum, state.lifetimeCapDen);
+        render();
+    },
     onResetAll: () => {
         engine.resetSystem();
         render();
@@ -209,6 +223,8 @@ function syncEngineFromState() {
     engine.setMuteGap(state.muteGap);
     engine.setPermanentCrosses(state.permanentCrosses);
     engine.setRegrowth(state.regrowthNum, state.regrowthDen);
+    engine.setCrossesLossless(state.crossesLossless);
+    engine.setLifetimeCap(state.lifetimeCapNum, state.lifetimeCapDen);
     state.emitters.forEach((emitter, index) => {
         engine.updateEmitter(index, emitter);
     });

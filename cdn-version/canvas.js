@@ -121,7 +121,7 @@ export class CanvasRenderer {
             ctx.arc(cx, cy, cellSize * 0.22, 0, Math.PI * 2);
             ctx.fill();
 
-            if (traveler.state === "POTENTIAL") {
+            if (!traveler.hasDampingStarted) {
                 ctx.strokeStyle = withAlpha(traveler.color, 0.5);
                 ctx.lineWidth = Math.max(1, cellSize * 0.05);
                 ctx.beginPath();

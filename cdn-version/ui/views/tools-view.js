@@ -31,6 +31,26 @@ export class ToolsView extends BaseView {
               <button id="btn-mono-toggle" class="compact-button">MONO OFF</button>
             </div>
             <div class="module-section control-group compact-last">
+              <div class="module-section-header">
+                <span class="module-section-title">Lossless Crosses</span>
+                <span id="val-crosses-lossless">OFF</span>
+              </div>
+              <div class="module-section-copy">Crosses still bounce + trigger strings, but can skip energy loss.</div>
+              <button id="btn-crosses-lossless" class="compact-button">LOSSLESS OFF</button>
+            </div>
+            <div class="module-section control-group compact-last">
+              <div class="module-section-header">
+                <span class="module-section-title">Lifetime Cap</span>
+                <span id="val-lifetime-cap-display">4 / 4</span>
+              </div>
+              <div class="module-section-copy">Safety cap interval measured in bars (16 pulses/bar).</div>
+              <div class="module-section-copy" id="val-lifetime-cap-grid">1/1 GRID</div>
+              <div class="control-grid cols-2">
+                ${StepperControl("lifetime-cap-num", "NUM", 4)}
+                ${StepperControl("lifetime-cap-den", "DEN", 4)}
+              </div>
+            </div>
+            <div class="module-section control-group compact-last">
               <div class="button-row cols-2">
                 <button id="btn-clear" class="compact-button">RESET ALL</button>
                 <button id="btn-fill" class="compact-button">FILL DOTS</button>
@@ -55,6 +75,12 @@ export class ToolsView extends BaseView {
             regToggle: root.querySelector("#btn-regrowth-toggle"),
             monoState: root.querySelector("#val-mono-state"),
             monoToggle: root.querySelector("#btn-mono-toggle"),
+            crossesLosslessState: root.querySelector("#val-crosses-lossless"),
+            crossesLosslessToggle: root.querySelector("#btn-crosses-lossless"),
+            lifetimeCapNum: root.querySelector("#val-lifetime-cap-num"),
+            lifetimeCapDen: root.querySelector("#val-lifetime-cap-den"),
+            lifetimeCapDisplay: root.querySelector("#val-lifetime-cap-display"),
+            lifetimeCapGrid: root.querySelector("#val-lifetime-cap-grid"),
             clear: root.querySelector("#btn-clear"),
             fill: root.querySelector("#btn-fill")
         };
@@ -67,6 +93,11 @@ export class ToolsView extends BaseView {
         this.root.querySelector("#regrowth-den-dec").addEventListener("click", () => this.actions.onRegrowthAdjust("regrowthDen", -1));
         this.refs.regToggle.addEventListener("click", () => this.actions.onRegrowthToggle());
         this.refs.monoToggle.addEventListener("click", () => this.actions.onMonoToggle());
+        this.refs.crossesLosslessToggle.addEventListener("click", () => this.actions.onCrossesLosslessToggle());
+        this.root.querySelector("#lifetime-cap-num-inc").addEventListener("click", () => this.actions.onLifetimeCapAdjust("lifetimeCapNum", 1));
+        this.root.querySelector("#lifetime-cap-num-dec").addEventListener("click", () => this.actions.onLifetimeCapAdjust("lifetimeCapNum", -1));
+        this.root.querySelector("#lifetime-cap-den-inc").addEventListener("click", () => this.actions.onLifetimeCapAdjust("lifetimeCapDen", 1));
+        this.root.querySelector("#lifetime-cap-den-dec").addEventListener("click", () => this.actions.onLifetimeCapAdjust("lifetimeCapDen", -1));
         this.refs.clear.addEventListener("click", () => this.actions.onResetAll());
         this.refs.fill.addEventListener("click", () => this.actions.onFillDots());
     }
@@ -81,5 +112,11 @@ export class ToolsView extends BaseView {
 
         this.refs.monoState.textContent = state.midi.monophonic ? "ON" : "OFF";
         this.refs.monoToggle.textContent = state.midi.monophonic ? "MONO ON" : "MONO OFF";
+        this.refs.crossesLosslessState.textContent = state.crossesLossless ? "ON" : "OFF";
+        setToggleState(this.refs.crossesLosslessToggle, state.crossesLossless, "LOSSLESS ON", "LOSSLESS OFF");
+        this.refs.lifetimeCapNum.textContent = String(state.lifetimeCapNum);
+        this.refs.lifetimeCapDen.textContent = String(state.lifetimeCapDen);
+        this.refs.lifetimeCapDisplay.textContent = `${state.lifetimeCapNum} / ${state.lifetimeCapDen}`;
+        this.refs.lifetimeCapGrid.textContent = quantizedLabel(state.lifetimeCapNum, state.lifetimeCapDen);
     }
 }

@@ -57,7 +57,7 @@ export class EmitterView extends BaseView {
         </div>
 
         <div class="control-group compact-last">
-          <div class="label-row"><span>Lifetime</span><span id="val-emit-${index}-life">Med</span></div>
+          <div class="label-row"><span>Collision Loss</span><span id="val-emit-${index}-life">Med</span></div>
           <input type="range" id="emit-${index}-life" min="1" max="100" value="50">
         </div>
       </div>`;

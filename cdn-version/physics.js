@@ -36,16 +36,17 @@ export function getQuantizedStepTiming(num, den, stepsPerBar = STEPS_PER_BAR) {
 }
 
 export class Traveler {
-    constructor(x, y, dx, dy, color, decay) {
+    constructor(x, y, dx, dy, color, decay, spawnedPulse) {
         this.x = x;
         this.y = y;
         this.dx = dx;
         this.dy = dy;
         this.color = color;
-        this.state = "POTENTIAL";
         this.life = 1;
         this.decay = decay;
         this.age = 0;
+        this.spawnedPulse = spawnedPulse;
+        this.hasDampingStarted = false;
         this.impactAge = 0;
         this.impactType = null;
         this.hasInteracted = false;
@@ -64,6 +65,9 @@ export class PhysicsEngine {
         this.permanentCrosses = state.permanentCrosses;
         this.regrowthNum = state.regrowthNum;
         this.regrowthDen = state.regrowthDen;
+        this.crossesLossless = state.crossesLossless;
+        this.lifetimeCapNum = state.lifetimeCapNum;
+        this.lifetimeCapDen = state.lifetimeCapDen;
         this.travelers = [];
         this.pulseCount = 0;
         this.grid = [];
@@ -84,6 +88,9 @@ export class PhysicsEngine {
         this.permanentCrosses = this.state.permanentCrosses;
         this.regrowthNum = this.state.regrowthNum;
         this.regrowthDen = this.state.regrowthDen;
+        this.crossesLossless = this.state.crossesLossless;
+        this.lifetimeCapNum = this.state.lifetimeCapNum;
+        this.lifetimeCapDen = this.state.lifetimeCapDen;
     }
 
     resize(cols, rows) {
@@ -123,6 +130,18 @@ export class PhysicsEngine {
         this.state.regrowthNum = num;
         this.state.regrowthDen = den;
         this.resetRegrowthPhase();
+    }
+
+    setCrossesLossless(value) {
+        this.crossesLossless = Boolean(value);
+        this.state.crossesLossless = this.crossesLossless;
+    }
+
+    setLifetimeCap(num, den) {
+        this.lifetimeCapNum = clamp(Math.round(num), 1, 16);
+        this.lifetimeCapDen = clamp(Math.round(den), 1, 16);
+        this.state.lifetimeCapNum = this.lifetimeCapNum;
+        this.state.lifetimeCapDen = this.lifetimeCapDen;
     }
 
     getEmitter(index) {
@@ -197,6 +216,11 @@ export class PhysicsEngine {
             this.resetEmitterPhase(index);
         });
         this.resetRegrowthPhase();
+    }
+
+    getLifetimeCapSteps() {
+        const timing = getQuantizedStepTiming(this.lifetimeCapNum, this.lifetimeCapDen);
+        return timing ? timing.stepInterval : STEPS_PER_BAR;
     }
 
     createGrid() {
@@ -285,7 +309,7 @@ export class PhysicsEngine {
         this.emitters.forEach((emitter) => {
             if (this.pulseCount >= emitter.nextPulse) {
                 this.travelers.push(
-                    new Traveler(emitter.x, emitter.y, emitter.dx, emitter.dy, emitter.color, emitter.decayRate)
+                    new Traveler(emitter.x, emitter.y, emitter.dx, emitter.dy, emitter.color, emitter.decayRate, this.pulseCount)
                 );
                 do {
                     emitter.nextPulse += emitter.stepInterval;
@@ -297,7 +321,8 @@ export class PhysicsEngine {
 
         this.travelers.forEach((traveler) => {
             traveler.age++;
-            if (traveler.age > 120) {
+            const lifetimeCapSteps = this.getLifetimeCapSteps();
+            if (this.pulseCount - traveler.spawnedPulse >= lifetimeCapSteps) {
                 traveler.life = 0;
                 return;
             }
@@ -307,12 +332,6 @@ export class PhysicsEngine {
                 if (traveler.impactAge === 0) {
                     traveler.impactType = null;
                 }
-            }
-
-            if (traveler.state === "POTENTIAL") {
-                traveler.life -= Math.max(0.002, traveler.decay * 0.1);
-            } else {
-                traveler.life -= traveler.decay;
             }
 
             const dynamicVol = traveler.life * traveler.life;
@@ -351,14 +370,15 @@ export class PhysicsEngine {
 
             traveler.x = nextX;
             traveler.y = nextY;
-            if (hitWall) traveler.state = "ACTIVE";
+            if (hitWall) traveler.hasInteracted = true;
 
             if (traveler.x >= 0 && traveler.x < this.cols && traveler.y >= 0 && traveler.y < this.rows) {
                 const cell = this.grid[traveler.x][traveler.y];
 
                 if (cell === 1) {
                     traveler.hasInteracted = true;
-                    if (traveler.state === "POTENTIAL") traveler.state = "ACTIVE";
+                    traveler.hasDampingStarted = true;
+                    traveler.life -= traveler.decay;
 
                     let isMuted = false;
                     if (this.muteGap > 1) {
@@ -388,7 +408,10 @@ export class PhysicsEngine {
                     traveler.impactType = "dot";
                 } else if (cell === 2) {
                     traveler.hasInteracted = true;
-                    if (traveler.state === "POTENTIAL") traveler.state = "ACTIVE";
+                    if (!this.crossesLossless) {
+                        traveler.hasDampingStarted = true;
+                        traveler.life -= traveler.decay;
+                    }
 
                     events.push({
                         type: "strings",

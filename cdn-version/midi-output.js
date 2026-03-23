@@ -1,16 +1,12 @@
-import {
-    durationFractionToMs,
-    pickOldestActiveVoice,
-    resolveDirectionSlot,
-    resolveFamilyOutputId,
-    shouldSendCC
-} from "./logic.js";
-
 function clamp(value, min, max) {
     return Math.max(min, Math.min(max, value));
 }
 
-const FAMILIES = ["kick", "hat", "strings", "dots"];
+function automaticNoteDurationMs(bpm) {
+    const safeBpm = Math.max(20, bpm || 120);
+    const oneEighthSeconds = 30 / safeBpm;
+    return (oneEighthSeconds / 2) * 1000;
+}
 
 export class MidiOutputManager {
     constructor(state, commit) {
@@ -19,9 +15,6 @@ export class MidiOutputManager {
         this.selectedOutput = null;
         this.enabled = false;
         this.listenersBound = false;
-        this.activeVoices = Object.fromEntries(FAMILIES.map((family) => [family, []]));
-        this.ccLastSent = new Map();
-        this.voiceCounter = 0;
     }
 
     enable() {
@@ -40,7 +33,6 @@ export class MidiOutputManager {
                 this.enabled = true;
                 this.bindHotPlugListeners();
                 this.refreshDevices();
-                this.resendAllAssignedCC();
                 resolve();
             });
         });
@@ -76,39 +68,28 @@ export class MidiOutputManager {
             this.state.midi.selectedOutputId = null;
         }
 
-        FAMILIES.forEach((family) => {
-            const overrideId = this.state.midi.outputOverrides[family];
-            if (overrideId && !WebMidi.getOutputById(overrideId)) {
-                this.state.midi.outputOverrides[family] = null;
-                this.clearFamilyCCCache(family);
-            }
-        });
-
-        if (this.state.midi.clock.receiveInputId && !WebMidi.getInputById(this.state.midi.clock.receiveInputId)) {
+        if (
+            this.state.midi.clock.receiveInputId &&
+            !WebMidi.getInputById(this.state.midi.clock.receiveInputId)
+        ) {
             this.state.midi.clock.receiveInputId = null;
         }
 
-        if (this.state.midi.clock.receiveEnabled && !this.state.midi.clock.receiveInputId && this.state.midi.availableInputs.length > 0) {
+        if (
+            this.state.midi.clock.receiveEnabled &&
+            !this.state.midi.clock.receiveInputId &&
+            this.state.midi.availableInputs.length > 0
+        ) {
             this.state.midi.clock.receiveInputId = this.state.midi.availableInputs[0].id;
         }
 
-        this.resendAllAssignedCC();
         this.commit();
     }
 
     selectOutput(outputId, shouldCommit = true) {
         this.selectedOutput = outputId ? WebMidi.getOutputById(outputId) : null;
         this.state.midi.selectedOutputId = this.selectedOutput ? this.selectedOutput.id : null;
-        this.ccLastSent.clear();
-        this.resendAllAssignedCC();
         if (shouldCommit) this.commit();
-    }
-
-    setFamilyOutputOverride(family, outputId) {
-        this.state.midi.outputOverrides[family] = outputId || null;
-        this.clearFamilyCCCache(family);
-        this.resendFamilyAssignedCC(family);
-        this.commit();
     }
 
     getSelectedOutput() {
@@ -119,25 +100,7 @@ export class MidiOutputManager {
         return inputId ? WebMidi.getInputById(inputId) : null;
     }
 
-    getOutputForFamily(family) {
-        if (!this.enabled) return null;
-        const outputId = resolveFamilyOutputId(this.state.midi.selectedOutputId, this.state.midi.outputOverrides[family]);
-        return outputId ? WebMidi.getOutputById(outputId) : null;
-    }
-
-    isFamilyRoutable(family) {
-        return Boolean(this.getOutputForFamily(family));
-    }
-
     stopAll() {
-        FAMILIES.forEach((family) => {
-            this.activeVoices[family].forEach((voice) => {
-                clearTimeout(voice.timeoutId);
-                this.stopSpecificVoice(voice);
-            });
-            this.activeVoices[family] = [];
-        });
-
         if (!this.selectedOutput) return;
         if (typeof this.selectedOutput.sendAllNotesOff === "function") {
             this.selectedOutput.sendAllNotesOff();
@@ -151,52 +114,59 @@ export class MidiOutputManager {
         }
     }
 
-    stopSpecificVoice(voice) {
-        if (!voice || !voice.output || typeof voice.output.stopNote !== "function") return;
-        voice.output.stopNote(voice.noteNum, voice.channel + 1, {
-            time: WebMidi.time
-        });
-    }
-
     trigger(type, time, context = {}) {
-        if (!this.enabled) return;
+        if (!this.selectedOutput || !this.enabled) return;
 
         const state = this.state;
         if (state.midi.monophonic) {
             this.stopAll();
         }
 
-        if (type === "kick") {
-            this.playFamilyNote("kick", state.midi.noteMap.kick, context.baseVelocity, time);
-            return;
-        }
-
-        if (type === "hat") {
-            this.playFamilyNote("hat", state.midi.noteMap.hat, context.baseVelocity, time);
-            return;
-        }
-
-        if (type === "strings") {
-            const note = this.resolveDirectionalNote(
-                state.scaleParams.stringDirectionMap,
-                state.scaleParams.stringOctaveOffset,
-                context.dx,
-                context.dy
-            );
-            this.playFamilyNote("strings", note, context.baseVelocity, time);
-            return;
-        }
-
-        if (type === "dot") {
-            if (context.isMuted) return;
-            this.playFamilyNote("hat", state.midi.noteMap.hat, context.baseVelocity, time);
-            const note = this.resolveDirectionalNote(
-                state.scaleParams.dotDirectionMap,
-                state.scaleParams.octaveOffset,
-                context.dx,
-                context.dy
-            );
-            this.playFamilyNote("dots", note, context.baseVelocity, time);
+        switch (type) {
+            case "kick":
+                this.playNote(
+                    state.midi.noteMap.kick,
+                    state.midi.channels.kick,
+                    context.baseVelocity,
+                    state.midi.velocities.kick,
+                    time
+                );
+                break;
+            case "hat":
+                this.playNote(
+                    state.midi.noteMap.hat,
+                    state.midi.channels.hat,
+                    context.baseVelocity,
+                    state.midi.velocities.hat,
+                    time
+                );
+                break;
+            case "strings":
+                this.playNote(
+                    this.resolveStringNote(context),
+                    state.midi.channels.strings,
+                    context.baseVelocity,
+                    state.midi.velocities.strings,
+                    time
+                );
+                break;
+            case "dot":
+                if (context.isMuted) return;
+                this.playNote(
+                    state.midi.noteMap.hat,
+                    state.midi.channels.hat,
+                    context.baseVelocity,
+                    state.midi.velocities.hat,
+                    time
+                );
+                this.playNote(
+                    this.resolveDotNote(context),
+                    state.midi.channels.dots,
+                    context.baseVelocity,
+                    state.midi.velocities.dots,
+                    time
+                );
+                break;
         }
     }
 
@@ -216,24 +186,28 @@ export class MidiOutputManager {
         return resolved;
     }
 
-    resolveDirectionalNote(directionMap, octaveOffset, dx, dy) {
-        const scaleNotes = this.resolveScaleNotes(8, octaveOffset);
-        const directionIndex = resolveDirectionSlot(dx, dy);
-        const degree = directionMap[directionIndex] || 0;
+    resolveDirectionIndex(dx, dy) {
+        if (dx > 0 && dy > 0) return 0;
+        if (dx < 0 && dy > 0) return 1;
+        if (dx > 0 && dy < 0) return 2;
+        return 3;
+    }
+
+    resolveStringNote(context) {
+        const notes = this.resolveScaleNotes(32, this.state.scaleParams.octaveOffset);
+        return notes[context.noteMode || 0] || notes[0] || 60;
+    }
+
+    resolveDotNote(context) {
+        const scaleNotes = this.resolveScaleNotes(8, this.state.scaleParams.octaveOffset);
+        const directionIndex = this.resolveDirectionIndex(context.dx, context.dy);
+        const degree = this.state.scaleParams.directionMap[directionIndex] || 0;
         return scaleNotes[degree] || scaleNotes[0] || 60;
     }
 
-    resolveDurationMs(family) {
-        const duration = this.state.midi.durations[family];
-        return durationFractionToMs(duration.num, duration.den, this.state.bpm);
-    }
+    playNote(noteNum, channel, baseVelocity, velocitySetting, time) {
+        if (!this.selectedOutput || noteNum == null) return;
 
-    playFamilyNote(family, noteNum, baseVelocity, time) {
-        const output = this.getOutputForFamily(family);
-        if (!output || noteNum == null) return;
-
-        const channel = this.state.midi.channels[family];
-        const velocitySetting = this.state.midi.velocities[family];
         const scaledVelocity = clamp(
             Math.round((baseVelocity || 100) * ((velocitySetting || 100) / 127)),
             1,
@@ -241,95 +215,12 @@ export class MidiOutputManager {
         );
         const delay = (time - Tone.now()) * 1000;
         const when = delay > 0 ? `+${delay}` : WebMidi.time;
-        const duration = this.resolveDurationMs(family);
+        const duration = automaticNoteDurationMs(this.state.bpm);
 
-        this.enforcePolyphony(family);
-
-        output.playNote(noteNum, channel + 1, {
+        this.selectedOutput.playNote(noteNum, channel + 1, {
             time: when,
             duration,
             velocity: clamp(scaledVelocity / 127, 0.01, 1)
         });
-
-        const voiceId = `${family}-${++this.voiceCounter}`;
-        const timeoutId = setTimeout(() => {
-            this.removeVoiceById(family, voiceId);
-        }, duration + Math.max(0, delay) + 30);
-
-        this.activeVoices[family].push({
-            id: voiceId,
-            noteNum,
-            channel,
-            output,
-            startedAt: performance.now(),
-            timeoutId
-        });
-    }
-
-    enforcePolyphony(family) {
-        if (this.state.midi.monophonic) {
-            this.stopAll();
-            return;
-        }
-
-        const maxVoices = clamp(this.state.midi.polyphony[family] || 1, 1, 64);
-        const voices = this.activeVoices[family];
-        if (voices.length < maxVoices) return;
-
-        const oldest = pickOldestActiveVoice(voices);
-        if (!oldest) return;
-
-        clearTimeout(oldest.timeoutId);
-        this.stopSpecificVoice(oldest);
-        this.activeVoices[family] = voices.filter((voice) => voice.id !== oldest.id);
-    }
-
-    removeVoiceById(family, voiceId) {
-        const voices = this.activeVoices[family];
-        this.activeVoices[family] = voices.filter((voice) => voice.id !== voiceId);
-    }
-
-    ccTargets() {
-        return [
-            ["strings", "resonance"],
-            ["strings", "dampening"],
-            ["strings", "pluck"],
-            ["dots", "attack"],
-            ["dots", "decay"]
-        ];
-    }
-
-    sendAssignedCC(family, param) {
-        const ccNumber = this.state.midi.ccAssignments[family][param];
-        if (!Number.isInteger(ccNumber) || ccNumber < 0 || ccNumber > 127) return;
-
-        const output = this.getOutputForFamily(family);
-        if (!output || typeof output.sendControlChange !== "function") return;
-
-        const channel = this.state.midi.channels[family] + 1;
-        const value = clamp(this.state.midi.ccValues[family][param], 0, 127);
-        const cacheKey = `${family}:${param}:${output.id}:${channel}`;
-        if (!shouldSendCC(this.ccLastSent, cacheKey, value)) return;
-
-        output.sendControlChange(ccNumber, value, channel, {
-            time: WebMidi.time
-        });
-        this.ccLastSent.set(cacheKey, value);
-    }
-
-    resendFamilyAssignedCC(family) {
-        this.ccTargets()
-            .filter(([familyName]) => familyName === family)
-            .forEach(([familyName, param]) => this.sendAssignedCC(familyName, param));
-    }
-
-    resendAllAssignedCC() {
-        this.ccTargets().forEach(([family, param]) => this.sendAssignedCC(family, param));
-    }
-
-    clearFamilyCCCache(family) {
-        Array.from(this.ccLastSent.keys())
-            .filter((key) => key.startsWith(`${family}:`))
-            .forEach((key) => this.ccLastSent.delete(key));
     }
 }

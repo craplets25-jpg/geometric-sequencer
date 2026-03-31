@@ -32,8 +32,8 @@ What the user will be able to observe after implementation:
 - [x] (2026-03-22 14:33Z) Replaced per-step traveler fade with collision-triggered energy loss, added `crossesLossless` plus musical lifetime-cap controls, and verified the new rule set with parser checks and a focused `node --input-type=module` engine script.
 - [x] (2026-03-22 16:45Z) Restored audio-build musical parity in the CDN MIDI path: strings now resolve pitch from direction again, dots and strings have separate direction maps and octave controls, and the UI exposes per-family routing, durations, polyphony caps, and assignable expression CCs.
 - [x] (2026-03-22 16:52Z) Added pure MIDI helper functions in `cdn-version/midi-logic.js` plus `cdn-version/test-logic.js` so direction resolution, duration math, routing fallback, and voice-stealing helpers can be verified under Node without a browser.
-- [ ] Add validation steps and, if practical in this repository, automated tests or a reproducible browser verification checklist for the new timing boundary.
-- [ ] Record implementation results, surprises, and retrospective notes as work completes.
+- [x] (2026-03-31 21:23Z) Added and ran practical automated validation for the timing boundary: `node cdn-version/test-logic.js` passed for pure MIDI/timing helpers, and `npx playwright test tests/example.spec.js --project=chromium` passed for CDN app load and core UI smoke coverage.
+- [x] (2026-03-31 21:27Z) Finished the living validation record and retrospective notes in this ExecPlan, including an explicit manual browser checklist for transport ownership, routing behavior, and external clock follow-up.
 
 ## Surprises & Discoveries
 
@@ -69,6 +69,9 @@ What the user will be able to observe after implementation:
 
 - Observation: The current repo already has the module strategy needed for Node-checkable pure logic tests.
   Evidence: `package.json` declares `"type": "module"`, and `cdn-version/index.html` already loads `main.js` with `<script type="module">`.
+
+- Observation: The most practical automated coverage in this repository is split between pure module checks and a browser smoke test, not a full MIDI hardware integration suite.
+  Evidence: `cdn-version/test-logic.js` runs under Node without browser APIs, while `tests/example.spec.js` verifies that the Vite-served CDN app mounts the expected transport, canvas, and MIDI sections in Chromium.
 
 ## Decision Log
 
@@ -132,6 +135,9 @@ What the user will be able to observe after implementation:
 - 2026-03-22: UI rewrite outcome. The CDN app now mounts through a `UIController` and section views in `cdn-version/views/`, with view-local binding and rendering. The visual system is still largely inherited from the prior design, so a second-pass visual cleanup remains possible, but the structural rewrite is in place.
 - 2026-03-22: Physics outcome. Traveler lifetime is now interaction-driven: free flight is lossless, walls reflect without draining energy, dots always drain energy, crosses optionally drain energy, and the old hidden age kill-switch is now a visible musical safety cap in the Tools card. Browser-level musical validation is still pending.
 - 2026-03-22: MIDI parity outcome. The CDN build now restores direction-based strings, separate direction maps for dots and strings, separate string octave control, explicit drum-note mapping, per-family duration and polyphony controls, optional per-family output overrides, and assignable CC-based expression output. Pure logic validation now exists under `cdn-version/test-logic.js`; browser-level Ableton and hardware validation is still pending.
+- 2026-03-31: Validation outcome. The branch now includes practical automated coverage for the refactor: `node cdn-version/test-logic.js` passed for direction resolution, duration math, routing fallback, CC cache keys, and voice-stealing helpers; `npx playwright test tests/example.spec.js --project=chromium` passed for the Vite-served CDN UI smoke path.
+- 2026-03-31: Retrospective outcome. The strongest refactor result is that timing ownership is now legible at the top level: `main.js` owns transport selection, `physics.js` or `physics-worker.js` owns hidden state and event generation, and `midi-output.js` owns note/CC delivery. The main remaining validation gap is hardware-backed external MIDI clock and device-routing confirmation, which cannot be completed headlessly in this repository alone.
+- 2026-03-31: Residual risk note. The repo now has enough automated coverage to catch structural regressions in timing helpers and app boot, but not enough to prove end-to-end musical behavior with physical MIDI devices. That remains a manual acceptance step rather than an untracked risk.
 
 ## Context and Orientation
 
@@ -334,6 +340,42 @@ If the final implementation keeps the method name `tick(time)` instead of renami
 
 ## Validation and Acceptance
 
+Automated validation completed for this implementation:
+
+```bash
+cd /mnt/d/github_repos/music-making-and-code/geometric-sequencer
+node cdn-version/test-logic.js
+npx playwright test tests/example.spec.js --project=chromium
+```
+
+Observed result:
+
+```text
+node cdn-version/test-logic.js
+  passed with exit code 0
+
+npx playwright test tests/example.spec.js --project=chromium
+  passed with exit code 0
+```
+
+What these automated checks cover:
+
+1. Pure timing and routing helpers are stable outside the browser.
+   `cdn-version/test-logic.js` verifies direction mapping, note resolution helpers, duration math, routed output fallback, expired-voice pruning, oldest-voice selection, and CC cache key generation.
+
+2. The CDN app still mounts under the local Vite server.
+   `tests/example.spec.js` verifies that `/cdn-version/` loads, the main transport button is visible, the main canvas is present, and the MIDI + Clock section renders in Chromium.
+
+Manual browser checklist for the timing boundary:
+
+1. Start the local app with `npx vite --host 127.0.0.1 --port 3001` or the Playwright config web server and open `http://127.0.0.1:3001/cdn-version/`.
+2. In internal clock mode, press `RUN SEQUENCER` and confirm travelers animate continuously while note events remain transport-locked.
+3. Change mute gap, regrowth, birth decay, and lifetime cap values and confirm the canvas and trigger density respond without freezing transport.
+4. Change per-family routing or channels and confirm the UI updates effective output labels without needing a full remount.
+5. Change dots and strings direction maps independently and confirm the controls move separately rather than sharing one map.
+6. Toggle Receive Clock on, select a clock input, and confirm the app waits for external transport rather than starting the internal step loop immediately.
+7. With a real external MIDI clock source attached, start and stop that source and confirm the app follows that source only; this remains the required hardware/manual acceptance step.
+
 Validation is complete only when a human can observe the following behaviors:
 
 1. Internal transport still works.
@@ -351,7 +393,7 @@ Validation is complete only when a human can observe the following behaviors:
 5. Existing musical mappings still behave the same.
    Wall hits still produce `kick` events. Dot hits still produce the dot note plus the mapped hat note. Cross hits still produce `strings` events.
 
-If automated tests are added, this section must be updated with the exact command and expected passing output. If no automated tests are added, that absence must be stated plainly in the final implementation notes.
+Automated tests were added in this repository, but they do not replace manual hardware-backed acceptance for external MIDI clock and real device routing.
 
 ## Idempotence and Recovery
 

@@ -9,10 +9,18 @@ export function readInt(value, fallback = 0) {
     return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-export function syncSelectOptions(select, items, selectedId, emptyLabel) {
-    const signature = items.map((item) => `${item.id}:${item.name}`).join("|");
+export function syncSelectOptions(select, items, selectedId, emptyLabel, extraOptions = []) {
+    const extraSignature = extraOptions.map((item) => `${item.id}:${item.name}`).join("|");
+    const signature = `${extraSignature}::${items.map((item) => `${item.id}:${item.name}`).join("|")}`;
     if (select.dataset.optionSignature !== signature) {
         const options = [];
+
+        extraOptions.forEach((item) => {
+            const option = document.createElement("option");
+            option.value = item.id;
+            option.textContent = item.name;
+            options.push(option);
+        });
 
         if (!items.length) {
             const option = document.createElement("option");

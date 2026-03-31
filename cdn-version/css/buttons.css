@@ -1,0 +1,29 @@
+button {
+    background: #333; color: #fff; border: 1px solid #555;
+    border-radius: 2px; padding: 3px 6px; cursor: pointer; font-size: var(--font-size);
+}
+button:hover { background: #444; }
+button.active { background: var(--accent-color); border-color: var(--accent-hover); }
+.tiny-button {
+    padding: 2px;
+    font-size: 11px;
+    line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+}
+.compact-button {
+    padding: 3px 4px;
+    font-size: 10px;
+}
+.fill-button {
+    width: 100%;
+}
+.button-strip {
+    display: flex;
+    gap: 2px;
+    width: 100%;
+}
+.button-strip > button {
+    flex: 1 1 0;
+}
+.toggle-group { display: flex; flex: 1; gap: 2px; width: 100%; }
+.toggle-group button { flex: 1; }

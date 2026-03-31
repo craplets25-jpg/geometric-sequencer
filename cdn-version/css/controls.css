@@ -1,0 +1,93 @@
+.control-group { display: flex; flex-direction: column; gap: 2px; }
+.control-row, .label-row, .value-row, .button-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 4px;
+}
+.label-row { opacity: 0.9; }
+/* Grids for interior module arrangements */
+.control-grid {
+    display: grid;
+    gap: 4px;
+}
+.control-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+.control-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.control-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+/* Boxes used inside routing and map views */
+.dial-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: rgba(0,0,0,0.2);
+    border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 2px;
+    padding: 6px;
+    gap: 4px;
+    text-align: center;
+}
+.mini-label {
+    font-size: var(--font-size-small);
+    opacity: 0.8;
+}
+.route-status {
+    font-size: 9px;
+    color: #888;
+}
+/* Stepper row for + / - inputs */
+.stepper-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+}
+.stepper-value {
+    min-width: 14px;
+    text-align: center;
+}
+/* Grid layouts for Emitter X/Y coords */
+/* + / - buttons */
+.axis-grid {
+    display: grid;
+    grid-template-columns: 20px 1fr 20px 20px 1fr 20px;
+    gap: 2px;
+    align-items: center;
+    text-align: center;
+    margin-top: 2px;
+}
+.dir-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2px;
+    margin-top: 2px;
+}
+.axis-label {
+    font-size: var(--font-size-small);
+    opacity: 0.7;
+}
+/* Inputs */
+input[type=range] { width: 100%; height: 10px; margin: 0; cursor: pointer; }
+input[type=number], select, input[type=text] {
+    background: #111; border: 1px solid #444; color: #fff;
+    border-radius: 2px; font-size: var(--font-size); padding: 2px 4px; 
+    width: 45px; height: 18px; line-height: 1; outline: none;
+}
+select.stacked-select {
+    width: 100%;
+}
+.control-span-all {
+    grid-column: 1 / -1;
+}
+.row-action {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    text-align: center;
+    background: rgba(0,0,0,0.15);
+    padding: 6px;
+    border-radius: 2px;
+}
+.row-action span {
+    font-size: var(--font-size-small);
+    opacity: 0.8;
+    margin-bottom: 4px;
+}

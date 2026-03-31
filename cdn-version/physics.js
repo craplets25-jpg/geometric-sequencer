@@ -3,7 +3,7 @@ function clamp(value, min, max) {
 }
 
 const STEPS_PER_BAR = 16;
-const MIN_TRAVELER_LIFE = 0.14;
+const MIN_TRAVELER_LIFE = 0.001;
 
 function gcd(a, b) {
     let left = Math.abs(a);
@@ -37,7 +37,23 @@ export function getQuantizedStepTiming(num, den, stepsPerBar = STEPS_PER_BAR) {
 }
 
 export class Traveler {
-    constructor(x, y, dx, dy, color, decay) {
+    constructor() {
+        this.isActive = false;
+        this.x = 0;
+        this.y = 0;
+        this.dx = 0;
+        this.dy = 0;
+        this.color = "";
+        this.life = 0;
+        this.decay = 0;
+        this.pulseAge = 0;
+        this.impactAge = 0;
+        this.impactType = null;
+        this.hasDampingStarted = false;
+    }
+
+    init(x, y, dx, dy, color, decay) {
+        this.isActive = true;
         this.x = x;
         this.y = y;
         this.dx = dx;
@@ -49,6 +65,10 @@ export class Traveler {
         this.impactAge = 0;
         this.impactType = null;
         this.hasDampingStarted = false;
+    }
+
+    deactivate() {
+        this.isActive = false;
     }
 }
 
@@ -65,11 +85,13 @@ export class PhysicsEngine {
         this.crossesLossless = state.crossesLossless;
         this.regrowthNum = state.regrowthNum;
         this.regrowthDen = state.regrowthDen;
+        this.birthDecayRate = state.birthDecayRate;
         this.lifetimeCapNum = state.lifetimeCapNum;
         this.lifetimeCapDen = state.lifetimeCapDen;
-        this.travelers = [];
+        this.gridVersion = 0;
+        this.travelers = Array(150).fill(null).map(() => new Traveler());
         this.pulseCount = 0;
-        this.grid = [];
+        this.grid = new Uint8Array(0);
         this.emitters = state.emitters.map((emitter, index) => ({
             ...emitter,
             stepInterval: 1,
@@ -78,7 +100,7 @@ export class PhysicsEngine {
         }));
         this.regrowthStepInterval = null;
         this.nextRegrowthPulse = null;
-        this.lifetimeCapStepInterval = STEPS_PER_BAR;
+        this.lifetimeCapStepInterval = null;
         this.resize(this.cols, this.rows);
         this.resetTimingPhases();
         this.refreshLifetimeCap();
@@ -90,10 +112,21 @@ export class PhysicsEngine {
         this.crossesLossless = this.state.crossesLossless;
         this.regrowthNum = this.state.regrowthNum;
         this.regrowthDen = this.state.regrowthDen;
+        this.birthDecayRate = this.state.birthDecayRate;
         if (this.lifetimeCapNum !== this.state.lifetimeCapNum || this.lifetimeCapDen !== this.state.lifetimeCapDen) {
             this.lifetimeCapNum = this.state.lifetimeCapNum;
             this.lifetimeCapDen = this.state.lifetimeCapDen;
             this.refreshLifetimeCap();
+        }
+    }
+
+    markGridDirty() {
+        this.gridVersion++;
+    }
+
+    deactivateAllTravelers() {
+        for (let i = 0; i < this.travelers.length; i++) {
+            this.travelers[i].deactivate();
         }
     }
 
@@ -103,7 +136,7 @@ export class PhysicsEngine {
         this.state.grid.cols = this.cols;
         this.state.grid.rows = this.rows;
         this.createGrid();
-        this.travelers = [];
+        this.deactivateAllTravelers();
         this.emitters.forEach((emitter) => {
             emitter.x = clamp(emitter.x, 0, this.cols - 1);
             emitter.y = clamp(emitter.y, 0, this.rows - 1);
@@ -139,6 +172,11 @@ export class PhysicsEngine {
         this.state.regrowthNum = num;
         this.state.regrowthDen = den;
         this.resetRegrowthPhase();
+    }
+
+    setBirthDecayRate(value) {
+        this.birthDecayRate = Math.max(0, value);
+        this.state.birthDecayRate = this.birthDecayRate;
     }
 
     setLifetimeCap(num, den) {
@@ -222,7 +260,7 @@ export class PhysicsEngine {
 
     refreshLifetimeCap() {
         const timing = this.getLifetimeCapTiming();
-        this.lifetimeCapStepInterval = timing ? timing.stepInterval : STEPS_PER_BAR;
+        this.lifetimeCapStepInterval = timing ? timing.stepInterval : null;
     }
 
     resetTimingPhases() {
@@ -232,14 +270,20 @@ export class PhysicsEngine {
         this.resetRegrowthPhase();
     }
 
+    getGridIndex(x, y) {
+        return y * this.cols + x;
+    }
+
+    getCell(x, y) {
+        return this.grid[this.getGridIndex(x, y)];
+    }
+
+    setCell(x, y, value) {
+        this.grid[this.getGridIndex(x, y)] = value;
+    }
+
     createGrid() {
-        this.grid = [];
-        for (let i = 0; i < this.cols; i++) {
-            this.grid[i] = [];
-            for (let j = 0; j < this.rows; j++) {
-                this.grid[i][j] = 0;
-            }
-        }
+        this.grid = new Uint8Array(this.cols * this.rows);
         this.initPattern();
         this.fillGrid();
     }
@@ -247,7 +291,7 @@ export class PhysicsEngine {
     initPattern() {
         for (let i = 0; i < this.cols; i++) {
             for (let j = 0; j < this.rows; j++) {
-                if (this.grid[i][j] === 2) this.grid[i][j] = 1;
+                if (this.getCell(i, j) === 2) this.setCell(i, j, 1);
             }
         }
 
@@ -257,26 +301,26 @@ export class PhysicsEngine {
         const h2 = this.rows - 1 - this.offsetH;
 
         for (let j = 0; j < this.rows; j++) {
-            this.grid[v1][j] = 2;
-            this.grid[v2][j] = 2;
+            this.setCell(v1, j, 2);
+            this.setCell(v2, j, 2);
         }
         for (let i = 0; i < this.cols; i++) {
-            this.grid[i][h1] = 2;
-            this.grid[i][h2] = 2;
+            this.setCell(i, h1, 2);
+            this.setCell(i, h2, 2);
         }
+
+        this.markGridDirty();
     }
 
     clearGrid() {
-        for (let i = 0; i < this.cols; i++) {
-            for (let j = 0; j < this.rows; j++) {
-                this.grid[i][j] = 0;
-            }
-        }
+        this.grid.fill(0);
+
+        this.markGridDirty();
     }
 
     resetSystem() {
         this.clearGrid();
-        this.travelers = [];
+        this.deactivateAllTravelers();
         this.pulseCount = 0;
         this.initPattern();
         this.fillGrid();
@@ -284,17 +328,24 @@ export class PhysicsEngine {
     }
 
     fillGrid() {
+        let changed = false;
+
         for (let i = 0; i < this.cols; i++) {
             for (let j = 0; j < this.rows; j++) {
-                if (this.grid[i][j] === 0) {
-                    this.grid[i][j] = 1;
+                if (this.getCell(i, j) === 0) {
+                    this.setCell(i, j, 1);
+                    changed = true;
                 }
             }
+        }
+
+        if (changed) {
+            this.markGridDirty();
         }
     }
 
     stop() {
-        this.travelers = [];
+        this.deactivateAllTravelers();
         this.pulseCount = 0;
         this.resetTimingPhases();
     }
@@ -313,10 +364,29 @@ export class PhysicsEngine {
         traveler.life = Math.max(0, traveler.life - traveler.decay);
     }
 
+    spawnTraveler(x, y, dx, dy, color, decay) {
+        let candidate = null;
+        let maxAge = -1;
+        for (let i = 0; i < this.travelers.length; i++) {
+            if (!this.travelers[i].isActive) {
+                candidate = this.travelers[i];
+                break;
+            }
+            if (this.travelers[i].pulseAge > maxAge) {
+                maxAge = this.travelers[i].pulseAge;
+                candidate = this.travelers[i];
+            }
+        }
+        if (candidate) {
+            candidate.init(x, y, dx, dy, color, decay);
+        }
+    }
+
     tick(time) {
         this.syncGlobalsFromState();
         this.pulseCount++;
         const events = [];
+        let didMutateGrid = false;
 
         if (this.regrowthStepInterval !== null && this.nextRegrowthPulse !== null && this.pulseCount >= this.nextRegrowthPulse) {
             this.fillGrid();
@@ -324,29 +394,34 @@ export class PhysicsEngine {
                 this.nextRegrowthPulse += this.regrowthStepInterval;
             } while (this.pulseCount >= this.nextRegrowthPulse);
         }
-
-        while (this.travelers.length > 150) {
-            this.travelers.shift();
-        }
-
         this.emitters.forEach((emitter) => {
             if (this.pulseCount >= emitter.nextPulse) {
-                this.travelers.push(
-                    new Traveler(emitter.x, emitter.y, emitter.dx, emitter.dy, emitter.color, emitter.decayRate)
-                );
+                this.spawnTraveler(emitter.x, emitter.y, emitter.dx, emitter.dy, emitter.color, emitter.decayRate);
                 do {
                     emitter.nextPulse += emitter.stepInterval;
                 } while (this.pulseCount >= emitter.nextPulse);
             }
         });
 
-        this.travelers = this.travelers.filter((traveler) => traveler.life > MIN_TRAVELER_LIFE);
+        for (let i = 0; i < this.travelers.length; i++) {
+            const traveler = this.travelers[i];
+            if (traveler.isActive && traveler.life <= MIN_TRAVELER_LIFE) {
+                traveler.deactivate();
+            }
+            if (!traveler.isActive) continue;
 
-        this.travelers.forEach((traveler) => {
             traveler.pulseAge++;
-            if (traveler.pulseAge > this.lifetimeCapStepInterval) {
+            if (this.birthDecayRate > 0) {
+                traveler.life = Math.max(0, traveler.life - this.birthDecayRate);
+            }
+            if (traveler.life <= MIN_TRAVELER_LIFE) {
+                traveler.deactivate();
+                continue;
+            }
+            if (this.lifetimeCapStepInterval !== null && traveler.pulseAge > this.lifetimeCapStepInterval) {
                 traveler.life = 0;
-                return;
+                traveler.deactivate();
+                continue;
             }
 
             if (traveler.impactAge > 0) {
@@ -387,7 +462,7 @@ export class PhysicsEngine {
             traveler.y = nextY;
 
             if (traveler.x >= 0 && traveler.x < this.cols && traveler.y >= 0 && traveler.y < this.rows) {
-                const cell = this.grid[traveler.x][traveler.y];
+                const cell = this.getCell(traveler.x, traveler.y);
 
                 if (cell === 1) {
                     let isMuted = false;
@@ -413,7 +488,8 @@ export class PhysicsEngine {
                         baseVelocity: this.getTravelerBaseVelocity(traveler)
                     });
 
-                    this.grid[traveler.x][traveler.y] = 0;
+                    this.setCell(traveler.x, traveler.y, 0);
+                    didMutateGrid = true;
                     this.markImpact(traveler, "dot", 5);
                     this.applyCollisionLoss(traveler);
                 } else if (cell === 2) {
@@ -422,12 +498,12 @@ export class PhysicsEngine {
                         time,
                         dx: traveler.dx,
                         dy: traveler.dy,
-                        noteMode: Math.abs(traveler.x + traveler.y) % 7,
                         baseVelocity: this.getTravelerBaseVelocity(traveler)
                     });
 
                     if (!this.permanentCrosses) {
-                        this.grid[traveler.x][traveler.y] = 0;
+                        this.setCell(traveler.x, traveler.y, 0);
+                        didMutateGrid = true;
                     }
                     this.markImpact(traveler, "strings", 7);
                     if (!this.crossesLossless) {
@@ -435,13 +511,62 @@ export class PhysicsEngine {
                     }
                 }
             }
-        });
+        }
 
-        this.travelers = this.travelers.filter((traveler) => traveler.life > MIN_TRAVELER_LIFE);
+        if (didMutateGrid) {
+            this.markGridDirty();
+        }
+
+        for (let i = 0; i < this.travelers.length; i++) {
+            const traveler = this.travelers[i];
+            if (traveler.isActive && traveler.life <= MIN_TRAVELER_LIFE) {
+                traveler.deactivate();
+            }
+        }
+
+        const mergedTravelers = new Map();
+        for (let i = 0; i < this.travelers.length; i++) {
+            const traveler = this.travelers[i];
+            if (!traveler.isActive) continue;
+
+            const vectorKey = `${traveler.x},${traveler.y},${traveler.dx},${traveler.dy}`;
+            if (!mergedTravelers.has(vectorKey)) {
+                mergedTravelers.set(vectorKey, traveler);
+            } else {
+                const existing = mergedTravelers.get(vectorKey);
+                existing.life = Math.max(existing.life, traveler.life);
+                existing.pulseAge = Math.min(existing.pulseAge, traveler.pulseAge);
+                traveler.deactivate();
+            }
+        }
+
+        const uniqueEvents = [];
+        const seenEvents = new Set();
+
+        events.forEach((event) => {
+            const eventKey = event.type === "kick" || event.type === "hat"
+                ? event.type
+                : `${event.type}:${event.dx || 0}:${event.dy || 0}`;
+
+            if (!seenEvents.has(eventKey)) {
+                seenEvents.add(eventKey);
+                uniqueEvents.push(event);
+            } else {
+                const existing = uniqueEvents.find((candidate) => {
+                    const candidateKey = candidate.type === "kick" || candidate.type === "hat"
+                        ? candidate.type
+                        : `${candidate.type}:${candidate.dx || 0}:${candidate.dy || 0}`;
+                    return candidateKey === eventKey;
+                });
+                if (existing) {
+                    existing.baseVelocity = Math.max(existing.baseVelocity, event.baseVelocity);
+                }
+            }
+        });
 
         return {
             pulseCount: this.pulseCount,
-            events
+            events: uniqueEvents
         };
     }
 
@@ -459,11 +584,13 @@ export class PhysicsEngine {
 
         if (gx < 0 || gx >= this.cols || gy < 0 || gy >= this.rows) return;
 
-        const current = this.grid[gx][gy];
+        const current = this.getCell(gx, gy);
         if (button === "right") {
-            this.grid[gx][gy] = current === 2 ? 0 : 2;
+            this.setCell(gx, gy, current === 2 ? 0 : 2);
         } else {
-            this.grid[gx][gy] = current === 1 ? 0 : 1;
+            this.setCell(gx, gy, current === 1 ? 0 : 1);
         }
+
+        this.markGridDirty();
     }
 }

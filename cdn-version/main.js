@@ -1,5 +1,5 @@
 import { state, subscribe, update } from "./state.js";
-import { PhysicsEngine } from "./physics.js";
+import { PhysicsWorkerProxy } from "./physics-proxy.js";
 import { CanvasRenderer } from "./canvas.js";
 import { MidiOutputManager } from "./midi-output.js";
 import { MidiClockReceiver, sendClockStop, sendClockTick } from "./midi-clock.js";
@@ -11,15 +11,14 @@ let loopId = null;
 let clockReceiver = null;
 let initializationPromise = null;
 
-const engine = new PhysicsEngine(state, () => {
-    render();
-});
+const engine = new PhysicsWorkerProxy(state);
 
 const ui = createUI(root, {
     onToggleTransport: toggleTransport,
     onBpmChange: handleBpmChange,
     onGridChange: handleGridChange,
     onOutputChange: handleOutputChange,
+    onOutputOverrideChange: handleOutputOverrideChange,
     onClockInputChange: handleClockInputChange,
     onToggleClockSend: handleToggleClockSend,
     onToggleClockReceive: handleToggleClockReceive,
@@ -33,8 +32,13 @@ const ui = createUI(root, {
     onMuteGapChange: handleMuteGapChange,
     onToggleCrossMode: handleToggleCrossMode,
     onVelocityChange: handleVelocityChange,
+    onDurationChange: handleDurationChange,
+    onPolyphonyChange: handlePolyphonyChange,
+    onExpressionAssignmentChange: handleExpressionAssignmentChange,
+    onExpressionValueChange: handleExpressionValueChange,
     onRegrowthChange: handleRegrowthChange,
     onToggleRegrowth: handleToggleRegrowth,
+    onBirthDecayChange: handleBirthDecayChange,
     onLifetimeCapChange: handleLifetimeCapChange,
     onToggleCrossesLossless: handleToggleCrossesLossless,
     onToggleMono: handleToggleMono,
@@ -75,18 +79,13 @@ function sliderToDecay(value) {
     return maxDecay * Math.pow(minDecay / maxDecay, t);
 }
 
-function syncEngineFromState() {
-    engine.resize(state.grid.cols, state.grid.rows);
-    engine.setOffsets(state.grid.offV, state.grid.offH);
-    engine.setMuteGap(state.muteGap);
-    engine.setPermanentCrosses(state.permanentCrosses);
-    engine.setCrossesLossless(state.crossesLossless);
-    engine.setRegrowth(state.regrowthNum, state.regrowthDen);
-    engine.setLifetimeCap(state.lifetimeCapNum, state.lifetimeCapDen);
+function sliderToBirthDecay(value) {
+    const maxBirthDecay = 0.05;
+    return clamp(value / 100, 0, 1) * maxBirthDecay;
+}
 
-    state.emitters.forEach((emitter, index) => {
-        engine.updateEmitter(index, emitter);
-    });
+function syncEngineFromState() {
+    return engine.syncFromState(state);
 }
 
 function render() {
@@ -130,8 +129,8 @@ function stopInternalLoop() {
     }
 }
 
-function runEngineStep(time) {
-    const stepResult = engine.tick(time);
+async function runEngineStep(time) {
+    const stepResult = await engine.tick(time);
     stepResult.events.forEach((event) => {
         midi.trigger(event.type, event.time, event);
     });
@@ -147,8 +146,7 @@ function attachClockReceiver() {
         clockReceiver = new MidiClockReceiver(
             () => runEngineStep(Tone.now()),
             () => {
-                engine.pulseCount = 0;
-                engine.resetTimingPhases();
+                void engine.resetTimingState();
                 update((draft) => {
                     draft.playing = true;
                     draft.waitingForExternalClock = false;
@@ -195,6 +193,7 @@ function setClockWaiting(waiting) {
 
 function handleMidiTopologyChange() {
     if (!state.powered || !state.midi.clock.receiveEnabled) {
+        midi.sendConfiguredCCs(true);
         render();
         return;
     }
@@ -209,6 +208,7 @@ function handleMidiTopologyChange() {
             });
         }
         setClockWaiting(false);
+        midi.sendConfiguredCCs(true);
         render();
         return;
     }
@@ -218,6 +218,7 @@ function handleMidiTopologyChange() {
         setClockWaiting(attached);
     }
 
+    midi.sendConfiguredCCs(true);
     render();
 }
 
@@ -245,13 +246,13 @@ function startTransport() {
 
     detachClockReceiver();
     stopInternalLoop();
-    engine.pulseCount = 0;
-    engine.resetTimingPhases();
+    void engine.resetTimingState();
     loopId = Tone.Transport.scheduleRepeat((time) => {
-        const stepResult = runEngineStep(time);
-        if (state.midi.clock.sendEnabled) {
-            sendClockTick(midi.getSelectedOutput(), time, stepResult.pulseCount === 1);
-        }
+        void runEngineStep(time).then((stepResult) => {
+            if (state.midi.clock.sendEnabled) {
+                sendClockTick(midi.getSelectedOutput(), time, stepResult.pulseCount === 1);
+            }
+        });
     }, "16n");
     Tone.Transport.start();
     setPlaying(true);
@@ -261,7 +262,7 @@ function stopTransport() {
     stopInternalLoop();
     detachClockReceiver();
     Tone.Transport.stop();
-    engine.stop();
+    void engine.stop();
     midi.stopAll();
 
     if (state.midi.clock.sendEnabled) {
@@ -335,7 +336,7 @@ function handleGridChange(nextGrid) {
         draft.grid.offV = nextGrid.offV;
         draft.grid.offH = nextGrid.offH;
     });
-    syncEngineFromState();
+    void syncEngineFromState();
     render();
 }
 
@@ -347,7 +348,7 @@ function updateEmitterAt(index, patch) {
         const target = draft.emitters[index];
         Object.assign(target, patch);
     });
-    engine.updateEmitter(index, patch);
+    void engine.updateEmitter(index, patch);
     render();
 }
 
@@ -363,7 +364,20 @@ async function handleOutputChange(outputId) {
     if (!state.powered) {
         await powerOn();
     }
+    midi.stopAll();
     midi.selectOutput(outputId);
+    render();
+}
+
+async function handleOutputOverrideChange(family, outputId) {
+    if (!state.powered) {
+        await powerOn();
+    }
+    midi.stopAll();
+    update((draft) => {
+        draft.midi.outputOverrides[family] = outputId || null;
+    });
+    midi.sendConfiguredCCs(true);
     render();
 }
 
@@ -413,9 +427,11 @@ function handleToggleClockReceive() {
 }
 
 function handleChannelChange(instrument, delta) {
+    midi.stopAll();
     update((draft) => {
         draft.midi.channels[instrument] = clamp(draft.midi.channels[instrument] + delta, 0, 15);
     });
+    midi.sendConfiguredCCs(true);
     render();
 }
 
@@ -445,16 +461,21 @@ function handleScaleTypeChange(scaleType) {
     render();
 }
 
-function handleOctaveOffsetChange(octaveOffset) {
+function handleOctaveOffsetChange(target, octaveOffset) {
     update((draft) => {
+        if (target === "strings") {
+            draft.scaleParams.stringOctaveOffset = octaveOffset;
+            return;
+        }
         draft.scaleParams.octaveOffset = octaveOffset;
     });
     render();
 }
 
-function handleDirectionMapChange(index, delta) {
+function handleDirectionMapChange(target, index, delta) {
     update((draft) => {
-        draft.scaleParams.directionMap[index] = clamp((draft.scaleParams.directionMap[index] || 0) + delta, 0, 7);
+        const mapKey = target === "strings" ? "stringDirectionMap" : "dotDirectionMap";
+        draft.scaleParams[mapKey][index] = clamp((draft.scaleParams[mapKey][index] || 0) + delta, 0, 7);
     });
     render();
 }
@@ -470,7 +491,7 @@ function handleMuteGapChange(value) {
     update((draft) => {
         draft.muteGap = value;
     });
-    engine.setMuteGap(state.muteGap);
+    void engine.setMuteGap(state.muteGap);
     render();
 }
 
@@ -478,7 +499,7 @@ function handleToggleCrossMode() {
     update((draft) => {
         draft.permanentCrosses = !draft.permanentCrosses;
     });
-    engine.setPermanentCrosses(state.permanentCrosses);
+    void engine.setPermanentCrosses(state.permanentCrosses);
     render();
 }
 
@@ -489,12 +510,46 @@ function handleVelocityChange(instrument, value) {
     render();
 }
 
+function handleDurationChange(instrument, key, delta) {
+    update((draft) => {
+        const min = key === "num" ? 1 : 1;
+        draft.midi.durations[instrument][key] = clamp(draft.midi.durations[instrument][key] + delta, min, 16);
+    });
+    render();
+}
+
+function handlePolyphonyChange(instrument, delta) {
+    update((draft) => {
+        draft.midi.polyphony[instrument] = clamp(draft.midi.polyphony[instrument] + delta, 1, 32);
+    });
+    render();
+}
+
+function handleExpressionAssignmentChange(family, parameter, controller) {
+    update((draft) => {
+        draft.midi.ccAssignments[family][parameter] = controller;
+    });
+    midi.sendConfiguredCCs(true);
+    render();
+}
+
+function handleExpressionValueChange(family, parameter, value) {
+    const numericValue = Number.parseFloat(value);
+    if (!Number.isFinite(numericValue)) return;
+
+    update((draft) => {
+        draft.midi.ccValues[family][parameter] = numericValue;
+    });
+    midi.sendConfiguredCCs();
+    render();
+}
+
 function handleRegrowthChange(key, delta) {
     const min = key === "regrowthNum" ? 0 : 1;
     update((draft) => {
         draft[key] = clamp(draft[key] + delta, min, 16);
     });
-    engine.setRegrowth(state.regrowthNum, state.regrowthDen);
+    void engine.setRegrowth(state.regrowthNum, state.regrowthDen);
     render();
 }
 
@@ -507,7 +562,15 @@ function handleToggleRegrowth() {
             draft.regrowthDen = Math.max(1, draft.regrowthDen || 4);
         }
     });
-    engine.setRegrowth(state.regrowthNum, state.regrowthDen);
+    void engine.setRegrowth(state.regrowthNum, state.regrowthDen);
+    render();
+}
+
+function handleBirthDecayChange(value) {
+    update((draft) => {
+        draft.birthDecayRate = sliderToBirthDecay(value);
+    });
+    void engine.setBirthDecayRate(state.birthDecayRate);
     render();
 }
 
@@ -515,7 +578,7 @@ function handleLifetimeCapChange(key, delta) {
     update((draft) => {
         draft[key] = clamp(draft[key] + delta, 1, 16);
     });
-    engine.setLifetimeCap(state.lifetimeCapNum, state.lifetimeCapDen);
+    void engine.setLifetimeCap(state.lifetimeCapNum, state.lifetimeCapDen);
     render();
 }
 
@@ -523,7 +586,7 @@ function handleToggleCrossesLossless() {
     update((draft) => {
         draft.crossesLossless = !draft.crossesLossless;
     });
-    engine.setCrossesLossless(state.crossesLossless);
+    void engine.setCrossesLossless(state.crossesLossless);
     render();
 }
 
@@ -538,22 +601,22 @@ function handleToggleMono() {
 }
 
 function handleClear() {
-    engine.resetSystem();
+    void engine.resetSystem();
     render();
 }
 
 function handleFill() {
-    engine.fillGrid();
+    void engine.fillGrid();
     render();
 }
 
 function handleCanvasPrimary(event) {
-    engine.clickGrid(event.clientX, event.clientY, "left", canvas);
+    void engine.clickGrid(event.clientX, event.clientY, "left", canvas);
     render();
 }
 
 function handleCanvasSecondary(event) {
-    engine.clickGrid(event.clientX, event.clientY, "right", canvas);
+    void engine.clickGrid(event.clientX, event.clientY, "right", canvas);
     render();
 }
 
@@ -571,11 +634,17 @@ subscribe(() => {
     render();
 });
 
-syncEngineFromState();
-ui.bind();
-bindGlobalEvents();
-bindInteractionBootstrap();
-render();
-applyLayoutMode();
-resizeCanvas();
-drawLoop();
+async function initializeApp() {
+    await syncEngineFromState();
+    ui.bind();
+    bindGlobalEvents();
+    bindInteractionBootstrap();
+    render();
+    applyLayoutMode();
+    resizeCanvas();
+    drawLoop();
+}
+
+initializeApp().catch((error) => {
+    console.error("Failed to initialize app", error);
+});

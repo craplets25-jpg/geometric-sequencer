@@ -1,0 +1,59 @@
+.module-card, .card {
+    background: var(--card-bg); border-radius: var(--border-radius);
+    display: flex; flex-direction: column; overflow: hidden;
+    min-height: 0; 
+}
+h2 {
+    margin: 0;
+    padding: 4px var(--padding);
+    font-size: var(--font-size);
+    background: rgba(0,0,0,0.3);
+    border-bottom: 1px solid #333;
+    text-transform: uppercase;
+    flex-shrink: 0;
+    font-weight: 600;
+}
+.slot-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(0,0,0,0.3);
+    border-bottom: 1px solid #333;
+    flex-shrink: 0;
+}
+.slot-title {
+    margin: 0;
+    padding: 4px var(--padding);
+    font-size: var(--font-size);
+    text-transform: uppercase;
+    background: none;
+    border-bottom: none;
+    flex-shrink: 0;
+}
+.slot-title-a { color: #f44336; }
+.slot-title-b { color: #2196F3; }
+.slot-dir {
+    padding-right: var(--padding);
+    font-weight: bold;
+}
+.module-stack {
+    display: flex; flex-direction: column; gap: var(--gap); padding: var(--padding);
+    flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; min-height: 0;
+}
+.module-section {
+    display: flex; flex-direction: column; gap: 4px;
+    background: rgba(0,0,0,0.1); padding: 4px 6px; border-radius: 2px;
+}
+
+.row-top > .module-card,
+.row-top > .card,
+.row-bottom > .module-card,
+.row-bottom > .card {
+    max-height: 100%;
+}
+
+.row-top .module-stack,
+.row-bottom .module-stack {
+    flex: 0 1 auto;
+    max-height: 100%;
+}

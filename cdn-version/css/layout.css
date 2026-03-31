@@ -1,0 +1,37 @@
+#app {
+    position: absolute; top: var(--gap); bottom: var(--gap);
+    left: var(--gap); right: var(--gap);
+    display: grid;
+    grid-template-rows: minmax(0, auto) minmax(0, 25vh) minmax(0, auto);
+    gap: var(--gap);
+    min-height: 0;
+    overflow: hidden;
+}
+.app-row {
+    display: grid;
+    grid-template-columns: repeat(var(--module-columns), minmax(0, 1fr));
+    gap: var(--gap);
+    min-height: 0;
+}
+.span-2 { grid-column: span 2; }
+.span-3 { grid-column: span 3; }
+.span-4 { grid-column: span 4; }
+.span-5 { grid-column: span 5; }
+.span-6 { grid-column: span 6; }
+.span-7 { grid-column: span 7; }
+.span-8 { grid-column: span 8; }
+.span-9 { grid-column: span 9; }
+.row-top {
+    min-height: 0;
+    align-items: start;
+    overflow: hidden;
+}
+.row-center {
+    min-height: 0;
+    max-height: 25vh;
+}
+.row-bottom {
+    min-height: 0;
+    align-items: start;
+    overflow: hidden;
+}

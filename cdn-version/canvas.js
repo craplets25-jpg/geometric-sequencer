@@ -25,29 +25,64 @@ export class CanvasRenderer {
         this.ctx = canvas.getContext("2d");
         this.engine = engine;
         this.state = state;
-    }
-
-    draw() {
-        const ctx = this.ctx;
-        const engine = this.engine;
-        const canvas = this.canvas;
-
-        ctx.fillStyle = "#1a1b26";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-        const cellSize = Math.min(canvas.width / engine.cols, canvas.height / engine.rows);
-        const gridW = engine.cols * cellSize;
-        const gridH = engine.rows * cellSize;
-        const offX = (canvas.width - gridW) / 2;
-        const offY = (canvas.height - gridH) / 2;
-
-        const colors = {
+        this.colors = {
+            background: "#1a1b26",
             empty: "#24283b",
             dot: "#a9b1d6",
             cross: "#e0af68",
             mute: "#2a2e45",
             guide: "#565f89"
         };
+        this.staticLayer = null;
+        this.staticLayerCtx = null;
+        this.staticLayerKey = "";
+    }
+
+    getLayoutMetrics() {
+        const cellSize = Math.min(this.canvas.width / this.engine.cols, this.canvas.height / this.engine.rows);
+        const gridW = this.engine.cols * cellSize;
+        const gridH = this.engine.rows * cellSize;
+
+        return {
+            cellSize,
+            gridW,
+            gridH,
+            offX: (this.canvas.width - gridW) / 2,
+            offY: (this.canvas.height - gridH) / 2
+        };
+    }
+
+    ensureStaticLayer() {
+        const needsNewLayer =
+            !this.staticLayer ||
+            this.staticLayer.width !== this.canvas.width ||
+            this.staticLayer.height !== this.canvas.height;
+
+        if (!needsNewLayer) {
+            return;
+        }
+
+        if (typeof OffscreenCanvas !== "undefined") {
+            this.staticLayer = new OffscreenCanvas(this.canvas.width, this.canvas.height);
+        } else {
+            this.staticLayer = document.createElement("canvas");
+            this.staticLayer.width = this.canvas.width;
+            this.staticLayer.height = this.canvas.height;
+        }
+
+        this.staticLayerCtx = this.staticLayer.getContext("2d");
+        this.staticLayerKey = "";
+    }
+
+    renderStaticLayer(metrics) {
+        const ctx = this.staticLayerCtx;
+        const engine = this.engine;
+        const { background, empty, dot, cross, mute, guide } = this.colors;
+        const { cellSize, gridW, gridH, offX, offY } = metrics;
+
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        ctx.fillStyle = background;
+        ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
         for (let x = 0; x < engine.cols; x++) {
             for (let y = 0; y < engine.rows; y++) {
@@ -63,19 +98,19 @@ export class CanvasRenderer {
                     const onVertical = (x === minX || x === maxX) && (y >= minY && y <= maxY);
                     const onHorizontal = (y === minY || y === maxY) && (x >= minX && x <= maxX);
                     if (onVertical || onHorizontal) {
-                        ctx.fillStyle = colors.mute;
+                        ctx.fillStyle = mute;
                         ctx.fillRect(cx - cellSize / 2 + 1, cy - cellSize / 2 + 1, cellSize - 2, cellSize - 2);
                     }
                 }
 
-                const value = engine.grid[x][y];
+                const value = engine.getCell(x, y);
                 if (value === 1) {
-                    ctx.fillStyle = withAlpha(colors.dot, 0.78);
+                    ctx.fillStyle = withAlpha(dot, 0.78);
                     ctx.beginPath();
                     ctx.arc(cx, cy, cellSize * 0.12, 0, Math.PI * 2);
                     ctx.fill();
                 } else if (value === 2) {
-                    ctx.strokeStyle = withAlpha(colors.cross, 0.8);
+                    ctx.strokeStyle = withAlpha(cross, 0.8);
                     ctx.lineWidth = Math.max(1.5, cellSize * 0.075);
                     const span = cellSize * 0.22;
                     ctx.beginPath();
@@ -85,13 +120,45 @@ export class CanvasRenderer {
                     ctx.lineTo(cx - span, cy + span);
                     ctx.stroke();
                 } else {
-                    ctx.fillStyle = withAlpha(colors.empty, 0.95);
+                    ctx.fillStyle = withAlpha(empty, 0.95);
                     ctx.beginPath();
                     ctx.arc(cx, cy, Math.max(1.2, cellSize * 0.035), 0, Math.PI * 2);
                     ctx.fill();
                 }
             }
         }
+
+        ctx.strokeStyle = withAlpha(guide, 0.14);
+        ctx.lineWidth = 1;
+        ctx.strokeRect(offX, offY, gridW, gridH);
+    }
+
+    drawStaticLayer(metrics) {
+        this.ensureStaticLayer();
+
+        const layerKey = [
+            this.canvas.width,
+            this.canvas.height,
+            this.engine.cols,
+            this.engine.rows,
+            this.engine.muteGap,
+            this.engine.gridVersion
+        ].join(":");
+
+        if (layerKey !== this.staticLayerKey) {
+            this.renderStaticLayer(metrics);
+            this.staticLayerKey = layerKey;
+        }
+
+        this.ctx.drawImage(this.staticLayer, 0, 0);
+    }
+
+    draw() {
+        const ctx = this.ctx;
+        const engine = this.engine;
+        const { cellSize, offX, offY } = this.getLayoutMetrics();
+
+        this.drawStaticLayer(this.getLayoutMetrics());
 
         engine.emitters.forEach((emitter) => {
             const cx = offX + emitter.x * cellSize + cellSize / 2;
@@ -111,6 +178,8 @@ export class CanvasRenderer {
         });
 
         engine.travelers.forEach((traveler) => {
+            if (!traveler.isActive) return;
+
             const cx = offX + traveler.x * cellSize + cellSize / 2;
             const cy = offY + traveler.y * cellSize + cellSize / 2;
             const alpha = Math.max(0.04, traveler.life * 0.72);
@@ -140,9 +209,5 @@ export class CanvasRenderer {
 
             ctx.globalAlpha = 1;
         });
-
-        ctx.strokeStyle = withAlpha(colors.guide, 0.14);
-        ctx.lineWidth = 1;
-        ctx.strokeRect(offX, offY, gridW, gridH);
     }
 }

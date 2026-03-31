@@ -1,15 +1,27 @@
 import { BaseView } from "./base-view.js";
-import { quantizedLabel, setToggleState } from "./helpers.js";
+import { quantizedLabel, readInt, setToggleState } from "./helpers.js";
+
+function birthDecaySliderValue(rate) {
+    const maxBirthDecay = 0.05;
+    if (rate <= 0) return 0;
+    return Math.round((rate / maxBirthDecay) * 100);
+}
 
 export class ToolsView extends BaseView {
     constructor(root, callbacks) {
         super(root, callbacks);
         this.refs = {
+            muteValue: this.query("#val-mute"),
+            muteSlider: this.query("#slider-mute"),
+            crossModeCopy: this.query("#val-cross-mode-copy"),
+            crossButton: this.query("#btn-cross-mode"),
             regrowthDisplay: this.query("#val-regrowth-display"),
             regrowthGrid: this.query("#val-regrowth-grid"),
             regrowthNum: this.query("#val-regrowth-num"),
             regrowthDen: this.query("#val-regrowth-den"),
             regrowthButton: this.query("#btn-regrowth-toggle"),
+            birthDecayValue: this.query("#val-birth-decay"),
+            birthDecaySlider: this.query("#slider-birth-decay"),
             lifetimeCapDisplay: this.query("#val-lifetime-cap-display"),
             lifetimeCapGrid: this.query("#val-lifetime-cap-grid"),
             lifetimeCapNum: this.query("#val-lifetime-cap-num"),
@@ -24,11 +36,18 @@ export class ToolsView extends BaseView {
     }
 
     bind() {
+        this.refs.muteSlider.addEventListener("input", (event) => {
+            this.callbacks.onMuteGapChange(readInt(event.target.value, 0));
+        });
+        this.refs.crossButton.addEventListener("click", () => this.callbacks.onToggleCrossMode());
         this.query("#regrowth-num-inc").addEventListener("click", () => this.callbacks.onRegrowthChange("regrowthNum", 1));
         this.query("#regrowth-num-dec").addEventListener("click", () => this.callbacks.onRegrowthChange("regrowthNum", -1));
         this.query("#regrowth-den-inc").addEventListener("click", () => this.callbacks.onRegrowthChange("regrowthDen", 1));
         this.query("#regrowth-den-dec").addEventListener("click", () => this.callbacks.onRegrowthChange("regrowthDen", -1));
         this.refs.regrowthButton.addEventListener("click", () => this.callbacks.onToggleRegrowth());
+        this.refs.birthDecaySlider.addEventListener("input", (event) => {
+            this.callbacks.onBirthDecayChange(readInt(event.target.value, 0));
+        });
         this.query("#lifetime-cap-num-inc").addEventListener("click", () => this.callbacks.onLifetimeCapChange("lifetimeCapNum", 1));
         this.query("#lifetime-cap-num-dec").addEventListener("click", () => this.callbacks.onLifetimeCapChange("lifetimeCapNum", -1));
         this.query("#lifetime-cap-den-inc").addEventListener("click", () => this.callbacks.onLifetimeCapChange("lifetimeCapDen", 1));
@@ -41,8 +60,11 @@ export class ToolsView extends BaseView {
 
     shouldUpdate(state, prevState) {
         if (!prevState) return true;
-        return state.regrowthNum !== prevState.regrowthNum ||
+        return state.muteGap !== prevState.muteGap ||
+            state.permanentCrosses !== prevState.permanentCrosses ||
+            state.regrowthNum !== prevState.regrowthNum ||
             state.regrowthDen !== prevState.regrowthDen ||
+            state.birthDecayRate !== prevState.birthDecayRate ||
             state.lifetimeCapNum !== prevState.lifetimeCapNum ||
             state.lifetimeCapDen !== prevState.lifetimeCapDen ||
             state.crossesLossless !== prevState.crossesLossless ||
@@ -50,12 +72,22 @@ export class ToolsView extends BaseView {
     }
 
     render(state) {
+        this.refs.muteValue.textContent = state.muteGap === 0 ? "OFF" : `Inset ${state.muteGap}`;
+        this.refs.muteSlider.value = String(state.muteGap);
+        this.refs.crossModeCopy.textContent = state.permanentCrosses ? "Hold barriers" : "Clear after hit";
+        setToggleState(this.refs.crossButton, state.permanentCrosses, "STATIC ON", "STATIC OFF");
+
         this.refs.regrowthNum.textContent = String(state.regrowthNum);
         this.refs.regrowthDen.textContent = String(state.regrowthDen);
         this.refs.regrowthDisplay.textContent = state.regrowthNum > 0 ? `${state.regrowthNum} / ${state.regrowthDen}` : "OFF";
         this.refs.regrowthGrid.textContent = state.regrowthNum > 0 ? quantizedLabel(state.regrowthNum, state.regrowthDen) : "";
         this.refs.regrowthGrid.classList.toggle("is-hidden", state.regrowthNum <= 0);
         setToggleState(this.refs.regrowthButton, state.regrowthNum > 0, "REGROWTH ON", "REGROWTH OFF");
+
+        this.refs.birthDecayValue.textContent = state.birthDecayRate > 0
+            ? `${(state.birthDecayRate * 100).toFixed(1)}%/step`
+            : "OFF";
+        this.refs.birthDecaySlider.value = String(birthDecaySliderValue(state.birthDecayRate));
 
         this.refs.lifetimeCapNum.textContent = String(state.lifetimeCapNum);
         this.refs.lifetimeCapDen.textContent = String(state.lifetimeCapDen);

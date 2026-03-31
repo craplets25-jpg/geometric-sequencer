@@ -74,7 +74,7 @@ export class EmitterView extends BaseView {
         this.refs.num.textContent = String(emitter.spawnNum);
         this.refs.den.textContent = String(emitter.spawnDen);
         this.refs.lifeSlider.value = String(lifeSliderValue(emitter.decayRate));
-        this.refs.lifeLabel.textContent = emitter.decayRate > 0.1 ? "Short" : emitter.decayRate < 0.01 ? "Long" : "Med";
+        this.refs.lifeLabel.textContent = emitter.decayRate > 0.1 ? "High" : emitter.decayRate < 0.01 ? "Low" : "Med";
 
         this.refs.dirButtons.dr.classList.toggle("active", emitter.dx > 0 && emitter.dy > 0);
         this.refs.dirButtons.dl.classList.toggle("active", emitter.dx < 0 && emitter.dy > 0);

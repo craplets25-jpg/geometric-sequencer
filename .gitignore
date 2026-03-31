@@ -13,7 +13,6 @@ node_modules/
 # Local debug and scratch artifacts
 /serve-3001.err.log
 /serve-3001.out.log
-/.playwright-mcp/
 /classes.txt
 /diff.txt
 /fix*.cjs
@@ -22,7 +21,10 @@ node_modules/
 /rows-final.png
 /test_ui.mjs
 /ui.js
-/NUL
+/.playwright-mcp/
 /cdn-version/style.css.bak
-/git_*.txt
 /final_status.txt
+/git_remote.txt
+/git_status.txt
+/git_status_2.txt
+/NUL

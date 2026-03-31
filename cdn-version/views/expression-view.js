@@ -2,6 +2,7 @@ import { BaseView } from "./base-view.js";
 import { EXPRESSION_CONTROLS, formatExpressionValue } from "../expression-config.js";
 
 function populateAssignmentSelect(select) {
+    if (!select) return;
     const options = [new Option("CC OFF", "")];
     for (let cc = 0; cc <= 127; cc++) {
         options.push(new Option(`CC ${cc}`, String(cc)));
@@ -29,6 +30,9 @@ export class ExpressionView extends BaseView {
     bind() {
         Object.entries(this.refs).forEach(([family, controls]) => {
             Object.entries(controls).forEach(([parameter, refs]) => {
+                if (!refs.value || !refs.slider || !refs.assignment) {
+                    return;
+                }
                 populateAssignmentSelect(refs.assignment);
                 refs.slider.addEventListener("input", (event) => {
                     this.callbacks.onExpressionValueChange(family, parameter, event.target.value);
@@ -59,6 +63,9 @@ export class ExpressionView extends BaseView {
         Object.keys(EXPRESSION_CONTROLS).forEach((family) => {
             Object.keys(EXPRESSION_CONTROLS[family]).forEach((parameter) => {
                 const refs = this.refs[family][parameter];
+                if (!refs.value || !refs.slider || !refs.assignment) {
+                    return;
+                }
                 refs.value.textContent = formatExpressionValue(
                     family,
                     parameter,

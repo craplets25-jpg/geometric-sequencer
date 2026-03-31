@@ -1,29 +1,122 @@
 button {
-    background: #333; color: #fff; border: 1px solid #555;
-    border-radius: 2px; padding: 3px 6px; cursor: pointer; font-size: var(--font-size);
+    width: 100%;
+    min-width: 0;
+    min-height: var(--control-height);
+    padding: 0 clamp(10px, 0.9vw, 14px);
+    cursor: pointer;
+    background: var(--border-color);
+    border: 1px solid transparent;
+    border-radius: 46px;
+    color: var(--text-color);
+    font-family: inherit;
+    font-size: clamp(9px, 0.68vw, 11px);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    transition: opacity 300ms ease-in-out, color 300ms ease-in-out, background-color 300ms ease-in-out, border-color 300ms ease-in-out, box-shadow 300ms ease-in-out;
 }
-button:hover { background: #444; }
-button.active { background: var(--accent-color); border-color: var(--accent-hover); }
-.tiny-button {
-    padding: 2px;
-    font-size: 11px;
-    line-height: 1;
-    display: flex; align-items: center; justify-content: center;
+
+button:hover {
+    background: var(--accent-color);
+    color: var(--bg-color);
 }
+
+button.primary {
+    background: var(--accent-color);
+    color: var(--bg-color);
+}
+
+button.active {
+    border-color: var(--accent-color);
+    color: var(--text-strong);
+    box-shadow: 0 0 8px var(--glow-accent-soft);
+}
+
+button.is-enabled {
+    color: var(--led-active);
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+button.danger {
+    background: var(--danger-bg);
+    border: 1px solid var(--accent-red);
+    color: var(--accent-red);
+}
+
+button.danger:hover {
+    background: var(--accent-red);
+    color: var(--bg-color);
+}
+
+.switch-btn {
+    width: auto;
+    min-height: var(--control-height-compact);
+    padding: 0 12px;
+    background: var(--surface-color-soft);
+    border: 1px solid var(--border-color-strong);
+    font-size: var(--mini-size);
+}
+
 .compact-button {
-    padding: 3px 4px;
-    font-size: 10px;
+    min-height: var(--control-height-compact);
+    padding: 0 8px;
+    font-size: var(--mini-size);
 }
-.fill-button {
-    width: 100%;
-}
-.button-strip {
+
+.tiny-button {
+    min-height: 20px;
+    padding: 0 6px;
+    font-size: clamp(8px, 0.6vw, 9px);
+    line-height: 1;
     display: flex;
-    gap: 2px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+}
+
+.switch-btn,
+.compact-button {
+    border-radius: 46px;
+}
+
+.button-row {
+    display: grid;
+    gap: clamp(3px, 0.4vw, 4px);
+}
+
+.button-row.cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.button-strip {
+    display: grid;
+    gap: clamp(3px, 0.4vw, 4px);
     width: 100%;
 }
-.button-strip > button {
+
+.button-strip-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.button-strip > button,
+.fill-button,
+.stepper-row .tiny-button,
+.row-action button,
+.toggle-group button {
+    width: 100%;
+}
+
+.fill-button {
     flex: 1 1 0;
 }
-.toggle-group { display: flex; flex: 1; gap: 2px; width: 100%; }
-.toggle-group button { flex: 1; }
+
+.toggle-group {
+    display: flex;
+    flex: 1;
+    gap: clamp(3px, 0.4vw, 4px);
+    width: 100%;
+}

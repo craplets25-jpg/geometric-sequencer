@@ -1,18 +1,47 @@
 #app {
-    position: absolute; top: var(--gap); bottom: var(--gap);
-    left: var(--gap); right: var(--gap);
     display: grid;
-    grid-template-rows: minmax(0, auto) minmax(0, 25vh) minmax(0, auto);
     gap: var(--gap);
+    width: 100%;
     min-height: 0;
+    height: 100dvh;
     overflow: hidden;
+    background: var(--surface-color);
+    padding: clamp(12px, 1vw, 24px);
+    border: 1px solid var(--surface-color-alt);
+    box-shadow: 0 20px 50px var(--shadow-ambient), inset 0 1px 1px var(--shadow-inset-soft);
+    grid-template-rows: auto minmax(0, 1fr) auto;
 }
+
 .app-row {
     display: grid;
-    grid-template-columns: repeat(var(--module-columns), minmax(0, 1fr));
     gap: var(--gap);
     min-height: 0;
+    align-items: start;
 }
+
+.app-row > * {
+    min-width: 0;
+}
+
+.row-top,
+.row-center,
+.row-bottom {
+    grid-template-columns: repeat(var(--module-columns), minmax(0, 1fr));
+}
+
+#transport-view { grid-area: transport; }
+#layout-view { grid-area: layout; }
+#midi-clock-view { grid-area: clock; }
+#channels-view { grid-area: routing; }
+#emitter-view-0 { grid-area: emit-a; }
+#canvas-view { grid-area: canvas; }
+#emitter-view-1 { grid-area: emit-b; }
+#scale-view { grid-area: scale; }
+#note-mapping-view { grid-area: notes; }
+#velocity-view { grid-area: velocity; }
+#expression-view { grid-area: expression; }
+#tools-view { grid-area: tools; }
+
 .span-2 { grid-column: span 2; }
 .span-3 { grid-column: span 3; }
 .span-4 { grid-column: span 4; }
@@ -21,17 +50,89 @@
 .span-7 { grid-column: span 7; }
 .span-8 { grid-column: span 8; }
 .span-9 { grid-column: span 9; }
-.row-top {
-    min-height: 0;
-    align-items: start;
-    overflow: hidden;
-}
-.row-center {
-    min-height: 0;
-    max-height: 25vh;
-}
+
+.row-top,
 .row-bottom {
     min-height: 0;
     align-items: start;
-    overflow: hidden;
+}
+
+.row-center {
+    min-height: 0;
+}
+
+.row-top {
+    grid-template-areas: "transport transport transport layout layout layout clock clock clock routing routing routing";
+}
+
+.row-center {
+    grid-template-areas: "emit-a emit-a canvas canvas canvas canvas canvas canvas canvas canvas emit-b emit-b";
+}
+
+.row-bottom {
+    grid-template-areas: "scale scale scale notes notes velocity velocity expression expression expression tools tools";
+}
+
+.row-top > *,
+.row-center > *,
+.row-bottom > * {
+    grid-column: auto;
+}
+
+@media (max-width: 1100px) {
+    #app {
+        overflow: auto;
+        grid-template-rows: auto auto auto;
+    }
+
+    .row-top,
+    .row-center,
+    .row-bottom {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    .row-top {
+        grid-template-areas:
+            "transport transport layout layout clock clock"
+            "routing routing routing routing routing routing";
+    }
+
+    .row-center {
+        grid-template-areas:
+            "canvas canvas canvas canvas canvas canvas"
+            "emit-a emit-a emit-a emit-b emit-b emit-b";
+    }
+
+    .row-bottom {
+        grid-template-areas:
+            "scale scale scale notes notes notes"
+            "velocity velocity expression expression expression expression"
+            "tools tools tools tools tools tools";
+    }
+}
+
+@media (max-width: 720px) {
+    .row-top,
+    .row-center,
+    .row-bottom {
+        grid-template-columns: 1fr;
+        grid-template-areas: none;
+    }
+
+    .row-top > *,
+    .row-center > *,
+    .row-bottom > * {
+        grid-area: auto;
+    }
+
+    .span-2,
+    .span-3,
+    .span-4,
+    .span-5,
+    .span-6,
+    .span-7,
+    .span-8,
+    .span-9 {
+        grid-column: auto;
+    }
 }

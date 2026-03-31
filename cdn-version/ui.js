@@ -145,7 +145,6 @@ function expressionControlMarkup(family, parameter, spec) {
           value="${spec.defaultValue}"
         >
         <select id="cc-assign-${family}-${parameter}"></select>
-        </div>
       </div>
     `;
 }

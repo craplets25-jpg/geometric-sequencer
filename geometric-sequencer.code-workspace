@@ -7,5 +7,7 @@
 			"path": "../../../Github Repos 1/music-projects"
 		}
 	],
-	"settings": {}
+	"settings": {
+		"powershell.cwd": "geometric-sequencer"
+	}
 }

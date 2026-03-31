@@ -1,3 +1,28 @@
 midi-version/node_modules/typescript/lib/lib.esnext.d.ts
 audio-version/node_modules/typescript/lib/lib.esnext.d.ts
 **/node_modules/*
+
+# Playwright
+node_modules/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
+
+# Local debug and scratch artifacts
+/serve-3001.err.log
+/serve-3001.out.log
+/.playwright-mcp/
+/classes.txt
+/diff.txt
+/fix*.cjs
+/apply_flex.cjs
+/layout2.png
+/rows-final.png
+/test_ui.mjs
+/ui.js
+/NUL
+/cdn-version/style.css.bak
+/git_*.txt
+/final_status.txt

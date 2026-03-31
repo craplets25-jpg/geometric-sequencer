@@ -74,7 +74,16 @@ The current code already has the right broad split, but the event boundary is st
 
 ## Running the CDN Version
 
-Work from the repository root:
+You can now run the CDN app from its own folder:
+
+```bash
+cd /mnt/d/github_repos/music-making-and-code/geometric-sequencer/cdn-version
+npm run dev
+```
+
+Then open the local Vite URL shown in the terminal.
+
+If you want a simple static server instead, work from the repository root:
 
 ```bash
 cd /mnt/d/github_repos/music-making-and-code/geometric-sequencer

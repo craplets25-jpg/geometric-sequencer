@@ -16,6 +16,22 @@ The prior plan was directionally right, but it had a few weaknesses:
 - It did not clearly define how event handling should work after the rewrite. This plan locks that down: view-local direct DOM binding, no app-wide EventEmitter/event-map framework.
 - It did not clearly state what should remain stable. This plan preserves the existing app state model and functional feature set unless explicitly redesigned at the presentation layer.
 
+## Constructive Criticism of the Current UI State
+
+The current UI architecture is substantially better than the old monolithic render path, but it still has a few structural weaknesses worth addressing in a second pass:
+
+- The section view split was the right move, but too much markup construction still lives centrally in `ui.js`. That keeps the DOM ownership cleaner than before, yet it still makes large layout changes expensive because one file controls most of the screen skeleton and repeated control markup.
+- The control language is consistent enough to use, but the screen still reads more like a dense parameter sheet than a musical instrument. The app exposes a lot of power, but the current grouping makes transport, routing, and sound-shaping compete for the same visual weight.
+- The CSS strategy is not fully settled. There is a modular `css/` folder, but the main stylesheet still carries a large amount of layout and token responsibility. That split makes it harder to tell which layer owns final styling and increases the risk of accidental regressions during visual cleanup.
+- Reusable markup helpers such as steppers and family control blocks reduce duplication, but they are still string-template helpers rather than stronger view-local primitives. That is acceptable for now, though it means interaction semantics and layout semantics are still somewhat intertwined.
+
+Constructive direction for the next iteration:
+
+- Move more section-specific markup closer to the owning view so layout changes stay local.
+- Rebalance the visual hierarchy so transport, canvas, and live-routing status feel primary while slower configuration controls feel secondary.
+- Finish choosing one CSS ownership model: either truly modular section CSS with a thin entry file, or one intentional top-level instrument stylesheet with modules only for narrow reusable pieces.
+- Keep the plain-DOM approach. The problem is not that the app lacks a framework; the remaining problem is ownership clarity between root layout, section markup, and styling layers.
+
 ## Key Architectural Decisions
 
 ### Adopt from Beat Blender

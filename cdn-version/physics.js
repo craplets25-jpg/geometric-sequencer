@@ -543,21 +543,23 @@ export class PhysicsEngine {
         const uniqueEvents = [];
         const seenEvents = new Set();
 
+        const getEventKey = (event) => {
+            if (event.type === "kick" || event.type === "hat") {
+                return event.type;
+            }
+
+            const muteStateKey = event.type === "dot" ? `:${event.isMuted ? 1 : 0}` : "";
+            return `${event.type}:${event.dx || 0}:${event.dy || 0}${muteStateKey}`;
+        };
+
         events.forEach((event) => {
-            const eventKey = event.type === "kick" || event.type === "hat"
-                ? event.type
-                : `${event.type}:${event.dx || 0}:${event.dy || 0}`;
+            const eventKey = getEventKey(event);
 
             if (!seenEvents.has(eventKey)) {
                 seenEvents.add(eventKey);
                 uniqueEvents.push(event);
             } else {
-                const existing = uniqueEvents.find((candidate) => {
-                    const candidateKey = candidate.type === "kick" || candidate.type === "hat"
-                        ? candidate.type
-                        : `${candidate.type}:${candidate.dx || 0}:${candidate.dy || 0}`;
-                    return candidateKey === eventKey;
-                });
+                const existing = uniqueEvents.find((candidate) => getEventKey(candidate) === eventKey);
                 if (existing) {
                     existing.baseVelocity = Math.max(existing.baseVelocity, event.baseVelocity);
                 }

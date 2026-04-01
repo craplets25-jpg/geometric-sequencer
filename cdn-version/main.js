@@ -170,15 +170,29 @@ function flushScheduledEvents(time) {
     }
 
     timingDiagnostics.noteEventsEmitted += events.length;
-    const latenessMs = Math.max(0, (scheduledAt - time) * 1000);
-    if (latenessMs > 1) {
-        timingDiagnostics.lateEvents += events.length;
-        timingDiagnostics.maxLatenessMs = Math.max(timingDiagnostics.maxLatenessMs, latenessMs);
-    }
+
+    let lateEventsInBatch = 0;
+    let maxLatenessMsForBatch = 0;
 
     events.forEach((event) => {
+        const eventLatenessMs = Math.max(0, (scheduledAt - event.time) * 1000);
+        if (eventLatenessMs > 1) {
+            lateEventsInBatch += 1;
+            if (eventLatenessMs > maxLatenessMsForBatch) {
+                maxLatenessMsForBatch = eventLatenessMs;
+            }
+        }
+
         midi.trigger(event.type, event.time, event);
     });
+
+    if (lateEventsInBatch > 0) {
+        timingDiagnostics.lateEvents += lateEventsInBatch;
+        timingDiagnostics.maxLatenessMs = Math.max(
+            timingDiagnostics.maxLatenessMs,
+            maxLatenessMsForBatch
+        );
+    }
 }
 
 function maybeLogTimingDiagnostics() {

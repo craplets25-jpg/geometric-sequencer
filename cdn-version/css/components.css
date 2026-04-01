@@ -133,22 +133,24 @@ canvas {
     50% { box-shadow: 0 0 14px var(--glow-accent-mid); }
 }
 
-#app[data-layout="tablet"] .canvas-wrapper {
-    min-height: clamp(300px, 42dvh, 460px);
+@media (max-width: 991px) {
+    .canvas-wrapper {
+        min-height: clamp(300px, 42dvh, 460px);
+    }
+
+    canvas {
+        min-height: 420px;
+    }
 }
 
-#app[data-layout="mobile"] .canvas-wrapper,
-#app[data-layout="mobile-landscape"] .canvas-wrapper {
-    min-height: clamp(240px, 36dvh, 360px);
-}
+@media (max-width: 479px), (orientation: landscape) and (max-height: 490px) {
+    .canvas-wrapper {
+        min-height: clamp(240px, 36dvh, 360px);
+    }
 
-#app[data-layout="tablet"] canvas {
-    min-height: 420px;
-}
-
-#app[data-layout="mobile"] canvas,
-#app[data-layout="mobile-landscape"] canvas {
-    min-height: 280px;
+    canvas {
+        min-height: 280px;
+    }
 }
 
 @media (max-height: 1120px) {

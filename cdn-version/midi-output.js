@@ -9,6 +9,7 @@ import {
     resolveDirectionalNote,
     resolveFamilyOutputId
 } from "./midi-logic.js";
+import { toneTimeToWebMidiTime } from "./midi-time-bridge.js";
 
 const ALL_NOTES_OFF = 0x7b;
 
@@ -306,8 +307,8 @@ export class MidiOutputManager {
 
         const durationSpec = this.state.midi.durations?.[family] || { num: 1, den: 16 };
         const duration = durationFractionToMs(this.state.bpm, durationSpec.num, durationSpec.den);
-        const delayMs = Math.max(0, (time - Tone.now()) * 1000);
-        const when = delayMs > 0 ? `+${delayMs}` : WebMidi.time;
+        const delayMs = Math.max(0, (time - Tone.immediate()) * 1000);
+        const when = toneTimeToWebMidiTime(time);
 
         output.playNote(noteNum, channel + 1, {
             time: when,

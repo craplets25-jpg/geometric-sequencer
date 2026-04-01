@@ -22,6 +22,17 @@ What the user will be able to observe after implementation:
 
 ## Progress
 
+- [x] (2026-04-01 09:10Z) Replaced `PhysicsWorkerProxy` on the realtime scheduling path with a synchronous `PhysicsEngineAdapter` in `cdn-version/main.js`, keeping worker files in-repo but out of the critical transport edge.
+- [x] (2026-04-01 09:14Z) Added `cdn-version/event-scheduler.js` and wired it into `main.js` so step events are primed/drained through a dedicated queue before MIDI emission.
+- [x] (2026-04-01 09:18Z) Refactored `cdn-version/midi-output.js` to emit notes from Tone-callback context directly (`WebMidi.time`) and removed the `time - Tone.now()` recovery path.
+- [x] (2026-04-01 09:22Z) Refactored `cdn-version/midi-clock.js` so outgoing clock send uses transport-edge subdivision math from BPM, not post-physics callback delay recovery.
+- [x] (2026-04-01 09:25Z) Refactored external clock tick callback wiring to keep Tone-owned stepping in `main.js` without `runEngineStep(Tone.now())`.
+- [x] (2026-04-01 09:27Z) Added lightweight timing diagnostics in `main.js` (`stepsProcessed`, `noteEventsEmitted`, `lateEvents`, `maxLatenessMs`) with `console.debug` reporting and `window.__timingDiagnostics` exposure.
+- [x] (2026-04-01 09:42Z) Addressed follow-up review findings: restored schedule-time-aware WebMidi note dispatch delay, restored schedule-time-aware outgoing MIDI clock base delay, and optimized event queue drain to avoid repeated `shift()` costs.
+- [x] (2026-04-01 10:02Z) Added a single Tone-to-WebMidi bridge helper (`midi-time-bridge.js`) and switched note + clock scheduling code to use it.
+- [x] (2026-04-01 10:06Z) Scoped external MIDI clock milestone behavior so incoming tick events no longer directly step note generation; start/stop and BPM-follow remain active.
+- [x] (2026-04-01 10:10Z) Expanded timing diagnostics to include step execution duration and queue depth peaks for callback profiling.
+
 - [x] (2026-03-22 08:05Z) Confirmed the current CDN runtime structure and timing entry points in `cdn-version/main.js`, `cdn-version/physics.js`, `cdn-version/midi-output.js`, and `cdn-version/state.js`.
 - [x] (2026-03-22 08:12Z) Added a root `README.md` with repository orientation, plain-language timing definitions, and run instructions.
 - [x] (2026-03-22 08:18Z) Rewrote this file as a living ExecPlan for the timing refactor instead of leaving it focused on the older “build the CDN runtime” work that is already done.
@@ -36,6 +47,12 @@ What the user will be able to observe after implementation:
 - [x] (2026-03-31 21:27Z) Finished the living validation record and retrospective notes in this ExecPlan, including an explicit manual browser checklist for transport ownership, routing behavior, and external clock follow-up.
 
 ## Surprises & Discoveries
+
+- Observation: Keeping the worker files while swapping only the active path significantly reduced migration risk.
+  Evidence: `main.js` now imports `PhysicsEngineAdapter`, while `physics-proxy.js` and `physics-worker.js` remain untouched for fallback/non-critical use.
+
+- Observation: Event queueing can stay minimal for this codebase because physics already emits per-step event objects.
+  Evidence: A compact `EventScheduler` with `primeFromStep`, `drainEventsAt`, and `clear` was enough to remove ad hoc scheduling work from the MIDI output layer.
 
 - Observation: The current app already separates visual time from musical time more cleanly than the earlier discussion suggested.
   Evidence: `cdn-version/main.js` uses `requestAnimationFrame(drawLoop)` for drawing and `Tone.Transport.scheduleRepeat((time) => { engine.tick(time); ... }, "16n")` for musical stepping.
@@ -74,6 +91,18 @@ What the user will be able to observe after implementation:
   Evidence: `cdn-version/test-logic.js` runs under Node without browser APIs, while `tests/example.spec.js` verifies that the Vite-served CDN app mounts the expected transport, canvas, and MIDI sections in Chromium.
 
 ## Decision Log
+
+- Decision: Introduce a thin `PhysicsEngineAdapter` rather than directly rewriting every call site for `PhysicsEngine`.
+  Rationale: The adapter preserves the engine API shape expected by rendering/UI while making `tick(time)` synchronous on the transport edge.
+  Date/Author: 2026-04-01 / Codex
+
+- Decision: Keep outgoing MIDI clock tick scheduling at the transport edge using BPM-derived 24 PPQN subdivisions.
+  Rationale: This decouples clock send from physics completion latency and aligns clock output with Tone’s scheduler intent.
+  Date/Author: 2026-04-01 / Codex
+
+- Decision: Add always-on timing diagnostics with low-frequency debug logging.
+  Rationale: The stability complaint was perceptual; explicit counters and lateness maxima make regressions inspectable.
+  Date/Author: 2026-04-01 / Codex
 
 - Decision: Keep the transport as the sole owner of musical time.
   Rationale: A single timing owner avoids drift and makes incoming MIDI clock support tractable. The internal scheduler and external MIDI clock must never both decide note timing at the same time.
@@ -128,6 +157,10 @@ What the user will be able to observe after implementation:
   Date/Author: 2026-03-22 / Codex
 
 ## Outcomes & Retrospective
+
+- 2026-04-01: Major timing-path outcome. The active `cdn-version` playback path no longer awaits worker round trips per step; main-thread synchronous stepping plus a lightweight event scheduler now feed MIDI triggering from Tone-owned callbacks.
+- 2026-04-01: Clocking outcome. Outgoing clock tick send is no longer chained off async engine completion, and external clock receive no longer uses the previous `runEngineStep(Tone.now())` substitution shape.
+- 2026-04-01: Observability outcome. The app now exposes runtime timing counters and lateness metrics for console/manual validation (`window.__timingDiagnostics` and periodic `[timing]` debug logs).
 
 - 2026-03-22: Documentation outcome only. The repository now has a root `README.md` that explains the current timing model in plain English, and this plan now matches the actual next change. Code implementation of the timing refactor is still pending.
 - 2026-03-22: Milestone 1 implementation outcome. `cdn-version/physics.js` now returns explicit event objects from `tick(time)`, and `cdn-version/main.js` consumes those events through a shared `runEngineStep(time)` helper. Browser-level behavioral verification is still pending.

@@ -1,12 +1,12 @@
-export function sendClockTick(output, time, isFirst) {
+import { toneTimeWithOffsetToWebMidiTime } from "./midi-time-bridge.js";
+
+function sendClockTick(output, time, bpm, isFirst) {
     if (!output) return;
 
-    const startDelay = time - Tone.now() + Tone.context.lookAhead;
-    const sixteenth = Tone.Time("16n").toSeconds();
+    const sixteenth = 60 / Math.max(1, bpm || Tone.Transport.bpm.value) / 4;
 
     for (let i = 0; i < 6; i++) {
-        const tickDelay = startDelay + (sixteenth / 6) * i;
-        const when = `+${Math.max(0, tickDelay * 1000)}`;
+        const when = toneTimeWithOffsetToWebMidiTime(time, (sixteenth / 6) * i);
         if (i === 0 && isFirst) {
             output.sendStart({ time: when });
         }
@@ -14,13 +14,13 @@ export function sendClockTick(output, time, isFirst) {
     }
 }
 
-export function sendClockStop(output) {
+function sendClockStop(output) {
     if (output) {
         output.sendStop();
     }
 }
 
-export class MidiClockReceiver {
+class MidiClockReceiver {
     constructor(onTick, onStart, onStop, onBpmChange) {
         this.onTick = onTick;
         this.onStart = onStart;
@@ -28,6 +28,7 @@ export class MidiClockReceiver {
         this.onBpmChange = onBpmChange;
         this.clockCount = 0;
         this.lastEighthAt = null;
+        this.bpmSamples = [];
         this.input = null;
     }
 
@@ -38,18 +39,20 @@ export class MidiClockReceiver {
         this.input.addListener("start", "all", () => {
             this.clockCount = 0;
             this.lastEighthAt = null;
+            this.bpmSamples = [];
             this.onStart();
         });
 
         this.input.addListener("stop", "all", () => {
             this.clockCount = 0;
             this.lastEighthAt = null;
+            this.bpmSamples = [];
             this.onStop();
         });
 
         this.input.addListener("clock", "all", (event) => {
             if (this.clockCount % 6 === 0) {
-                this.onTick();
+                this.onTick({ timestamp: event.timestamp, clockCount: this.clockCount });
             }
 
             if (this.clockCount % 12 === 0) {
@@ -57,7 +60,12 @@ export class MidiClockReceiver {
                     const eighthMs = event.timestamp - this.lastEighthAt;
                     const bpm = 60000 / (eighthMs * 2);
                     if (Number.isFinite(bpm) && bpm > 0) {
-                        this.onBpmChange(Math.round(bpm));
+                        this.bpmSamples.push(bpm);
+                        if (this.bpmSamples.length > 8) {
+                            this.bpmSamples.shift();
+                        }
+                        const smoothed = this.bpmSamples.reduce((sum, sample) => sum + sample, 0) / this.bpmSamples.length;
+                        this.onBpmChange(Math.round(smoothed));
                     }
                 }
                 this.lastEighthAt = event.timestamp;
@@ -77,5 +85,12 @@ export class MidiClockReceiver {
 
         this.clockCount = 0;
         this.lastEighthAt = null;
+        this.bpmSamples = [];
     }
 }
+
+export const MidiClockManager = {
+    sendTick: sendClockTick,
+    sendStop: sendClockStop,
+    Receiver: MidiClockReceiver
+};

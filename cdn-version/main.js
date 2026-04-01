@@ -1,8 +1,9 @@
 import { state, subscribe, update } from "./state.js";
-import { PhysicsWorkerProxy } from "./physics-proxy.js";
+import { PhysicsEngineAdapter } from "./physics-engine-adapter.js";
 import { CanvasRenderer } from "./canvas.js";
 import { MidiOutputManager } from "./midi-output.js";
-import { MidiClockReceiver, sendClockStop, sendClockTick } from "./midi-clock.js";
+import { MidiClockManager } from "./midi-clock.js";
+import { EventScheduler } from "./event-scheduler.js";
 import { createUI } from "./ui.js";
 
 const root = document.getElementById("app");
@@ -11,7 +12,17 @@ let loopId = null;
 let clockReceiver = null;
 let initializationPromise = null;
 
-const engine = new PhysicsWorkerProxy(state);
+const engine = new PhysicsEngineAdapter(state);
+const eventScheduler = new EventScheduler();
+const timingDiagnostics = {
+    stepsProcessed: 0,
+    noteEventsEmitted: 0,
+    lateEvents: 0,
+    maxLatenessMs: 0
+};
+let diagnosticsLastLogAt = 0;
+
+window.__timingDiagnostics = timingDiagnostics;
 
 const ui = createUI(root, {
     onToggleTransport: toggleTransport,
@@ -85,7 +96,7 @@ function sliderToBirthDecay(value) {
 }
 
 function syncEngineFromState() {
-    return engine.syncFromState(state);
+    engine.syncFromState(state);
 }
 
 function render() {
@@ -129,11 +140,44 @@ function stopInternalLoop() {
     }
 }
 
-async function runEngineStep(time) {
-    const stepResult = await engine.tick(time);
-    stepResult.events.forEach((event) => {
+function flushScheduledEvents(time) {
+    const scheduledAt = Tone.immediate();
+    const events = eventScheduler.drainEventsAt(time);
+    if (events.length === 0) {
+        return;
+    }
+
+    timingDiagnostics.noteEventsEmitted += events.length;
+    const latenessMs = Math.max(0, (scheduledAt - time) * 1000);
+    if (latenessMs > 1) {
+        timingDiagnostics.lateEvents += events.length;
+        timingDiagnostics.maxLatenessMs = Math.max(timingDiagnostics.maxLatenessMs, latenessMs);
+    }
+
+    events.forEach((event) => {
         midi.trigger(event.type, event.time, event);
     });
+}
+
+function maybeLogTimingDiagnostics() {
+    const nowMs = performance.now();
+    if (nowMs - diagnosticsLastLogAt < 2000) return;
+
+    diagnosticsLastLogAt = nowMs;
+    console.debug("[timing]", {
+        stepsProcessed: timingDiagnostics.stepsProcessed,
+        noteEventsEmitted: timingDiagnostics.noteEventsEmitted,
+        lateEvents: timingDiagnostics.lateEvents,
+        maxLatenessMs: Number(timingDiagnostics.maxLatenessMs.toFixed(3))
+    });
+}
+
+function runEngineStep(time) {
+    const stepResult = engine.tick(time);
+    timingDiagnostics.stepsProcessed++;
+    eventScheduler.primeFromStep(stepResult);
+    flushScheduledEvents(time);
+    maybeLogTimingDiagnostics();
     return stepResult;
 }
 
@@ -143,8 +187,19 @@ function hasAttachedClockInput() {
 
 function attachClockReceiver() {
     if (!clockReceiver) {
-        clockReceiver = new MidiClockReceiver(
-            () => runEngineStep(Tone.now()),
+        clockReceiver = new MidiClockManager.Receiver(
+            ({ timestamp }) => {
+                const toneTime = Tone.immediate();
+                runEngineStep(toneTime);
+                if (state.midi.clock.sendEnabled) {
+                    MidiClockManager.sendTick(
+                        midi.getSelectedOutput(),
+                        toneTime,
+                        Tone.Transport.bpm.value,
+                        engine.pulseCount === 1
+                    );
+                }
+            },
             () => {
                 void engine.resetTimingState();
                 update((draft) => {
@@ -246,13 +301,18 @@ function startTransport() {
 
     detachClockReceiver();
     stopInternalLoop();
-    void engine.resetTimingState();
+    engine.resetTimingState();
+    eventScheduler.clear();
     loopId = Tone.Transport.scheduleRepeat((time) => {
-        void runEngineStep(time).then((stepResult) => {
-            if (state.midi.clock.sendEnabled) {
-                sendClockTick(midi.getSelectedOutput(), time, stepResult.pulseCount === 1);
-            }
-        });
+        const stepResult = runEngineStep(time);
+        if (state.midi.clock.sendEnabled) {
+            MidiClockManager.sendTick(
+                midi.getSelectedOutput(),
+                time,
+                Tone.Transport.bpm.value,
+                stepResult.pulseCount === 1
+            );
+        }
     }, "16n");
     Tone.Transport.start();
     setPlaying(true);
@@ -262,11 +322,12 @@ function stopTransport() {
     stopInternalLoop();
     detachClockReceiver();
     Tone.Transport.stop();
-    void engine.stop();
+    engine.stop();
+    eventScheduler.clear();
     midi.stopAll();
 
     if (state.midi.clock.sendEnabled) {
-        sendClockStop(midi.getSelectedOutput());
+        MidiClockManager.sendStop(midi.getSelectedOutput());
     }
 
     setPlaying(false);
@@ -635,7 +696,7 @@ subscribe(() => {
 });
 
 async function initializeApp() {
-    await syncEngineFromState();
+    syncEngineFromState();
     ui.bind();
     bindGlobalEvents();
     bindInteractionBootstrap();

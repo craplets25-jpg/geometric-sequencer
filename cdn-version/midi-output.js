@@ -306,8 +306,7 @@ export class MidiOutputManager {
 
         const durationSpec = this.state.midi.durations?.[family] || { num: 1, den: 16 };
         const duration = durationFractionToMs(this.state.bpm, durationSpec.num, durationSpec.den);
-        const delayMs = Math.max(0, (time - Tone.now()) * 1000);
-        const when = delayMs > 0 ? `+${delayMs}` : WebMidi.time;
+        const when = WebMidi.time;
 
         output.playNote(noteNum, channel + 1, {
             time: when,
@@ -320,12 +319,12 @@ export class MidiOutputManager {
             channel,
             outputId,
             sequence: ++this.voiceSequence,
-            endTimeMs: performance.now() + delayMs + duration
+            endTimeMs: performance.now() + duration
         };
 
         voice.timeoutId = setTimeout(() => {
             this.activeNotes[family] = this.activeNotes[family].filter((trackedVoice) => trackedVoice !== voice);
-        }, Math.max(0, delayMs + duration + 5));
+        }, Math.max(0, duration + 5));
 
         this.activeNotes[family].push(voice);
     }

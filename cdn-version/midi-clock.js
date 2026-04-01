@@ -2,10 +2,11 @@ function sendClockTick(output, time, bpm, isFirst) {
     if (!output) return;
 
     const sixteenth = 60 / Math.max(1, bpm || Tone.Transport.bpm.value) / 4;
+    const baseDelayMs = Math.max(0, (time - Tone.immediate()) * 1000);
 
     for (let i = 0; i < 6; i++) {
-        const tickDelay = (sixteenth / 6) * i;
-        const when = `+${Math.max(0, tickDelay * 1000)}`;
+        const tickDelayMs = baseDelayMs + ((sixteenth / 6) * i * 1000);
+        const when = `+${Math.max(0, tickDelayMs)}`;
         if (i === 0 && isFirst) {
             output.sendStart({ time: when });
         }

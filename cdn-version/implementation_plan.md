@@ -28,6 +28,7 @@ What the user will be able to observe after implementation:
 - [x] (2026-04-01 09:22Z) Refactored `cdn-version/midi-clock.js` so outgoing clock send uses transport-edge subdivision math from BPM, not post-physics callback delay recovery.
 - [x] (2026-04-01 09:25Z) Refactored external clock tick callback wiring to keep Tone-owned stepping in `main.js` without `runEngineStep(Tone.now())`.
 - [x] (2026-04-01 09:27Z) Added lightweight timing diagnostics in `main.js` (`stepsProcessed`, `noteEventsEmitted`, `lateEvents`, `maxLatenessMs`) with `console.debug` reporting and `window.__timingDiagnostics` exposure.
+- [x] (2026-04-01 09:42Z) Addressed follow-up review findings: restored schedule-time-aware WebMidi note dispatch delay, restored schedule-time-aware outgoing MIDI clock base delay, and optimized event queue drain to avoid repeated `shift()` costs.
 
 - [x] (2026-03-22 08:05Z) Confirmed the current CDN runtime structure and timing entry points in `cdn-version/main.js`, `cdn-version/physics.js`, `cdn-version/midi-output.js`, and `cdn-version/state.js`.
 - [x] (2026-03-22 08:12Z) Added a root `README.md` with repository orientation, plain-language timing definitions, and run instructions.

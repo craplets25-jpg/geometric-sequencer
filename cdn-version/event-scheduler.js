@@ -1,6 +1,23 @@
 export class EventScheduler {
     constructor() {
         this.queue = [];
+        this.queueHead = 0;
+    }
+
+    findInsertIndex(time) {
+        let low = this.queueHead;
+        let high = this.queue.length;
+
+        while (low < high) {
+            const mid = (low + high) >> 1;
+            if (this.queue[mid].time <= time) {
+                low = mid + 1;
+            } else {
+                high = mid;
+            }
+        }
+
+        return low;
     }
 
     primeFromStep(stepResult) {
@@ -9,21 +26,29 @@ export class EventScheduler {
         }
 
         stepResult.events.forEach((event) => {
-            this.queue.push({ ...event, time: event.time });
+            const scheduledEvent = { ...event, time: event.time };
+            const insertIndex = this.findInsertIndex(scheduledEvent.time);
+            this.queue.splice(insertIndex, 0, scheduledEvent);
         });
-
-        this.queue.sort((left, right) => left.time - right.time);
     }
 
     drainEventsAt(time) {
         const drained = [];
-        while (this.queue.length > 0 && this.queue[0].time <= time) {
-            drained.push(this.queue.shift());
+        while (this.queueHead < this.queue.length && this.queue[this.queueHead].time <= time) {
+            drained.push(this.queue[this.queueHead]);
+            this.queueHead++;
         }
+
+        if (this.queueHead > 0 && this.queueHead > (this.queue.length >> 1)) {
+            this.queue = this.queue.slice(this.queueHead);
+            this.queueHead = 0;
+        }
+
         return drained;
     }
 
     clear() {
         this.queue.length = 0;
+        this.queueHead = 0;
     }
 }

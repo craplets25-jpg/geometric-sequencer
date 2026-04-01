@@ -1,0 +1,572 @@
+# COMMON CONTEXT
+
+## 1. DOC METADATA
+
+id | title | source | created_at | source_language
+---|---|---|---|---
+DOC1 | Paste April 01, 2026 - 1:20AM | Paste April 01, 2026 - 1:20AM | 2026-04-01T01:20:00Z | English
+DOC2 | Paste April 01, 2026 - 1:21AM | Paste April 01, 2026 - 1:21AM | 2026-04-01T01:21:00Z | English
+DOC3 | Paste April 01, 2026 - 1:23AM | Paste April 01, 2026 - 1:23AM | 2026-04-01T01:23:00Z | English
+DOC4 | Paste April 01, 2026 - 1:25AM | Paste April 01, 2026 - 1:25AM | 2026-04-01T01:25:00Z | English
+
+## 1A. SESSION / REPO CONTEXT
+
+id | repo_name | repo_path | branch_name | tracking_branch | remote_name | commit_hash | pr_ref | issue_ref | cwd | execution_time_ref | evidence_quote | evidence_locator
+---|---|---|---|---|---|---|---|---|---|---|---|---
+S1 | geometric-sequencer | d:/github_repos/music-making-and-code/geometric-sequencer | gemini-ui-refactor | origin/gemini-ui-refactor | origin | 466ea19 | 10 | | d:/github_repos/music-making-and-code/geometric-sequencer | 2026-04-01 | "I’m checking the workspace instructions first, then I’ll inspect git status" | User start
+S2 | beat-blender | d:/Github Repos 1/music-projects/beat-blender | | | | | | | | | "Read changed files in beat-blender" | Copilot start
+S3 | melody-mixer | d:/Github Repos 1/music-projects/melody-mixer | | | | | | | | | "Read changed files in melody-mixer" | Copilot start
+S4 | geometric-sequencer | d:/github_repos/music-making-and-code/geometric-sequencer | gemini-ui-refactor | origin/gemini-ui-refactor | origin | 7001bf9 | 10 | | d:/github_repos/music-making-and-code/geometric-sequencer | 2026-04-01 | "Completed the branch cleanup and sync." | Final outcome
+S5 | geometric-sequencer | d:/github_repos/music-making-and-code/geometric-sequencer | gemini-ui-refactor | | | 5ed0a69 | | | d:/github_repos/music-making-and-code/geometric-sequencer/cdn-version | 2026-04-01 | "Committed as 5ed0a69 on gemini-ui-refactor." | Commit chore
+
+## 1B. EXECUTION CONTEXT
+
+id | tool_or_system | workflow_or_job | runtime_or_version | command | outcome | exit_code | produced_artifact | evidence_quote | evidence_locator
+---|---|---|---|---|---|---|---|---|---
+E1 | git | status | | git status --short | succeeded | 0 | | "The repo has 21 tracked modifications and a large set of untracked scratch files." | Inspect git status
+E2 | gh | pr creation | | gh | succeeded | 0 | | "Opened new pull request... PR #10" | PR Creation
+E3 | vite | local server | | npx vite --host 127.0.0.1 --port 3001 | succeeded | 0 | | "I’m starting a local Vite server in the repo" | Run Playwright smoke test
+E4 | node | syntax check | | node --check cdn-version/main.js | succeeded | 0 | | "node --check on the updated CDN modules was previously run" | PR Body
+E5 | git | commit | | git -c commit.gpgsign=false commit -m "Restore CDN routing..." | succeeded | 0 | | "commit with signing disabled for this repo session" | GPG bypass
+E6 | npm | lockfile refresh | | npm install --package-lock-only --ignore-scripts | succeeded | 0 | package-lock.json | "refresh package-lock.json from the updated package.json" | Metadata update
+E7 | node | logic validation | | node cdn-version/test-logic.js | succeeded | 0 | | "Validation passed: the pure logic test... succeeded." | Validation
+E8 | playwright | smoke test | | npx playwright test tests/example.spec.js --project=chromium | succeeded | 0 | | "the focused Chromium Playwright smoke test both succeeded." | Validation
+E9 | git | push | | git push --force-with-lease origin gemini-ui-refactor | succeeded | 0 | | "branch update is through... using --force-with-lease" | Push outcome
+E10 | npm | logic test | | npm run test:logic | succeeded | 0 | | "test:logic passed... during the check." | Script verification
+E11 | npm | build | | npm run build | succeeded | 0 | cdn-version/dist | "build passed... from cdn-version" | Script verification
+E12 | vite | dev server | | npm run dev | succeeded | 0 | | "Vite started from cdn-version on a local port." | Script verification
+E13 | python | static server | | python -m http.server 8080 | succeeded | 0 | | "python -m http.server 8080" | Server advice
+E14 | git | commit | | git -c commit.gpgsign=false commit -m "chore: add cdn app package..." | succeeded | 0 | | "create a non-GPG commit so this doesn’t get blocked" | Commit cleanup
+E15 | browser | UI verification | | Opened browser page | succeeded | | | "Opened browser page at http://localhost:5174/cdn-version/" | Visual check
+E16 | PowerShell | file cleanup | | Remove-Item -LiteralPath $path -Recurse -Force | succeeded | 0 | | "deleting the ignored scratch artifacts next" | Cleanup execution
+E17 | Playwright | viewport inspection | | const ids = [...] await page.evaluate(...) | succeeded | 0 | | "found the real failure: the app never sets data-layout" | Layout debug
+
+## 2. SPEAKERS
+
+id | name | type
+---|---|---
+SPK1 | User | person
+SPK2 | GitHub Copilot | ai
+
+## 3. ENTITIES
+
+id | canonical_handle | label_or_name | type | aliases | external_links
+---|---|---|---|---|---
+ENT1 | geometric_sequencer | geometric-sequencer | repo | | 
+ENT2 | craplets25_jpg | craplets25-jpg | org | | https://github.com/craplets25-jpg
+ENT3 | gemini_ui_refactor | gemini-ui-refactor | branch | |
+ENT4 | pr_10 | Pull Request #10 | pull_request | | https://github.com/craplets25-jpg/geometric-sequencer/pull/10
+ENT5 | playwright | Playwright | framework | |
+ENT6 | cdn_version | cdn-version | directory | |
+ENT7 | canvas_renderer | CanvasRenderer | class | | 
+ENT8 | midi_clock_manager | MidiClockManager | class | | 
+ENT9 | midi_output_manager | MidiOutputManager | class | | 
+ENT10 | physics_engine | PhysicsEngine | class | | 
+ENT11 | web_midi | WebMidi | library | | 
+ENT14 | tone_js | Tone.js | library | | https://cdn.jsdelivr.net
+ENT15 | tonal | Tonal | library | | https://cdn.jsdelivr.net
+ENT17 | expression_view_js | expression-view.js | file | | 
+ENT18 | implementation_plan_md | implementation_plan.md | file | | 
+ENT19 | cdn_package_json | cdn-version/package.json | config | | 
+ENT20 | tokyo_night | Tokyo Night | product | |
+ENT21 | css_grid_guide | The CSS Podcast - 011: Grid | document | Grid Guide | https://web.dev/learn/css/grid/
+ENT22 | plans_md | PLANS.md | document | ExecPlan Template | 
+ENT23 | subgrid | subgrid | framework | |
+
+## 4. COREFERENCE CHAINS
+
+canonical_name | canonical_type | mentions
+---|---|---
+geometric-sequencer | repo | geometric-sequencer, the repo, local workspace, the app, the project
+gemini-ui-refactor | branch | gemini-ui-refactor, the branch, head, the remote branch
+PR #10 | pull_request | pull request, PR, PR #10
+cdn-version | directory | cdn-version, the CDN app, CDN version
+Tokyo Night | product | tokyo nicht theme, Tokyo Night-style, the palette
+
+## 5. TEMPORAL ITEMS
+
+id | text | normalized | start | end | duration
+---|---|---|---|---|---
+T1 | April 01, 2026 - 1:20AM | 2026-04-01T01:20:00Z | | | 
+T2 | April 01, 2026 - 1:21AM | 2026-04-01T01:21:00Z | | | 
+T3 | April 01, 2026 - 1:23AM | 2026-04-01T01:23:00Z | | | 
+T4 | April 01, 2026 - 1:25AM | 2026-04-01T01:25:00Z | | | 
+
+## 6. NUMBERS
+
+id | text | value | unit | ucum
+---|---|---|---|---
+N1 | 21 | 21 | modifications | 
+N2 | 74 | 74 | changes | 
+N3 | 59 | 59 | files | 
+N4 | 609 | 609 | lines | 
+N5 | 764 | 764 | lines | 
+N6 | 2037 | 2037 | lines | 
+N7 | 12 | 12 | columns | 
+N8 | 132 | 132 | pixels | px
+
+# MODULE A — GENERAL FACTUAL EXTRACTION
+
+## 7. PORTABLE FACT PACK
+
+id | statement | entity_mentions | time_ref | negated | modality | evidence_quote | evidence_locator
+---|---|---|---|---|---|---|---
+F1 | The geometric-sequencer repository was the only dirty repository among those checked. | geometric-sequencer [repo] | | false | asserted | "I’ve confirmed only the geometric-sequencer repo is dirty." | Copilot start
+F2 | The terminal output for git and node commands was broken, prompting the use of Vite. | git [tool], node [tool], Vite [tool] | | false | asserted | "Terminal capture is still broken... I’m starting a local Vite server" | Run Playwright smoke test
+F3 | The first bulk patch attempt failed because base files did not match the expected state. | geometric-sequencer [repo] | | false | asserted | "The first bulk patch failed because a few base files aren’t in the exact shape" | Apply Patch failure
+F4 | The CDN version of the app loads Tone.js, Tonal, and WebMidi from a CDN (jsDelivr). | Tone.js [library], Tonal [library], WebMidi [library] | | false | asserted | "runtime libraries for the CDN app are loaded from CDNs" | CDN libraries
+F5 | A visual regression occurred where the UI layout collapsed due to a malformed monolithic stylesheet. | style.css [file] | | false | asserted | "style.css is malformed... first repair pass didn’t actually replace the file contents" | UI repair
+F6 | The app markup does not actually set a `data-layout` attribute on the `#app` container. | #app [variable] | | false | asserted | "the app never sets data-layout, so all the grid-area item assignments were active without any matching grid-template-areas." | Playwright evaluation
+F7 | The expression panel markup in `ui.js` contained mismatched closing tags causing a null reference. | ui.js [file], expression-view.js [file] | | false | asserted | "expression control markup in cdn-version/ui.js has mismatched closing tags" | Bug identification
+F8 | A large set of scratch files and logs were forcibly deleted from the repository. | geometric-sequencer [repo] | | false | asserted | "I’m deleting the ignored scratch artifacts next" | Cleanup execution
+
+## 8. EVENTS
+
+id | statement | type | arguments_named | arguments_ids | time_start | time_end | negated | modality | evidence_quote | evidence_locator
+---|---|---|---|---|---|---|---|---|---|---
+EV1 | GitHub Copilot pushed five commits to the remote repository. | push | repo=geometric-sequencer [repo]; branch=gemini-ui-refactor [branch] | ENT1; ENT3 | | | false | asserted | "I pushed these atomic commits to gemini-ui-refactor" | Push test and tooling
+EV2 | GitHub Copilot created a pull request for the refactor branch. | pull_request | repo=geometric-sequencer [repo]; head=gemini-ui-refactor [branch]; base=main [branch] | ENT1; ENT3 | | | false | asserted | "Opened new pull request" | PR Creation
+EV3 | Copilot applied a 609-line patch to the core state, canvas, and physics modules. | modified | files=state.js, canvas.js, physics.js | | | | false | asserted | "Generating patch (609 lines) in state.js, canvas.js, physics.js" | Restore core
+EV4 | Copilot applied a 764-line patch to orchestration and MIDI modules. | modified | files=main.js, midi-output.js, .gitignore | | | | false | asserted | "Generating patch (764 lines) in .gitignore... main.js, midi-output.js" | Restore orchestration
+EV5 | The User forked the chat and undid all changes to reach the start-of-chat state. | modify | state=start_of_chat | | | | false | asserted | "i forked this chat and undid all changes to start of chat." | User fork
+EV6 | GitHub Copilot ported monolithic CSS rules into six modular CSS files. | modified | files=base.css, layout.css, cards.css, controls.css, buttons.css, components.css | | | | false | asserted | "transplant the stronger tokens... into the modular files" | Style porting
+EV7 | Copilot normalized the UI palette to a coherent Tokyo Night theme. | modified | files=base.css, layout.css, cards.css, controls.css, buttons.css, components.css | | | | false | asserted | "tightening those into a single Tokyo Night-style variable set" | Palette normalization
+EV8 | Copilot replaced attribute-dependent grid rules with plain media queries. | modified | file=layout.css [file] | | | | false | asserted | "moving the named-area layouts to plain CSS defaults and media queries" | Shell fix
+
+## 9. ERROR ARTIFACTS
+
+id | kind | code_or_signature | message | system | component | file_path | time_ref | related_command | related_workflow_or_job | evidence_quote | evidence_locator
+---|---|---|---|---|---|---|---|---|---|---|---
+ERR1 | Tool Failure | | Staged files do not match expected list. | PowerShell | Git integration | | | git diff --cached --name-only | Staging refactor | "Staged files do not match expected list." | PowerShell wedge
+ERR2 | Terminal Failure | | Terminal capture is still broken | IDE | Terminal | | | | Playwright test | "Terminal capture is still broken" | Smoke test validation
+ERR3 | Patch Failure | | bulk patch failed because a few base files aren’t in the exact shape | Git/IDE | Patch Applier | | | Apply Patch | Restore core | "The first bulk patch failed because a few base files aren’t in the exact shape" | Apply Patch
+ERR4 | Git Hook Block | | 1Password signing hook stops blocking progress | Git | GPG Signing | | | git commit | Commit | "1Password signing hook stops blocking progress." | GPG bypass
+ERR5 | Runtime Error | TypeError | replaceChildren is being called on null | JavaScript | UI | expression-view.js | | | initialization | "replaceChildren is being called on null" | Bug identification
+ERR6 | Command Failure | | npm run dev from cdn-version will fail | npm | CLI | | | npm run dev | | "no separate package.json inside cdn-version, so npm run dev from there will fail" | Initial status
+ERR7 | Layout Failure | | multiple modules were collapsing onto the same coordinates | CSS Grid | Shell | layout.css | | | render | "multiple modules were collapsing onto the same coordinates." | Layout debug
+ERR8 | Visual Regression | | overlapping bottom over center | CSS Grid | Shell | | | | zoom | "100% zoom overlapping bottom over center" | User report
+
+## 10. SIGNAL HITS
+
+id | lexicon | matched_text | normalized_match | match_type | context_kind | evidence_quote | evidence_locator
+---|---|---|---|---|---|---|---
+SH1 | mind_change | I was too aggressive in calling the remainder “scratch artifacts.” | too aggressive in calling the remainder scratch artifacts | explicit | ai_response | "I was too aggressive in calling the remainder “scratch artifacts.”" | Copilot correction
+SH2 | affect | clobbering the user’s newest changes | clobbering user changes | explicit | risk_assessment | "avoid clobbering the user’s newest changes" | Patch strategy
+SH3 | affect | bad intermediate path | bad intermediate path | explicit | retrospective | "I was cleaning up the branch, and I took a bad intermediate path." | Copilot apology
+SH4 | instruction_following | I forked this chat and undid all changes | fork and undo | explicit | user_instruction | "i forked this chat and undid all changes to start of chat." | User fork
+SH5 | instruction_following | cant you create a subgrid in each module | create a subgrid | explicit | user_instruction | "cant you create a subgrid in each module" | User suggestion
+SH6 | mind_change | dialing back the tablet row-area scheme | dialing back tablet scheme | explicit | ai_response | "dialing back the tablet row-area scheme, which is the other likely source of the pile-up" | Regression fix
+
+## 11. MIND CHANGES
+
+id | statement | trigger | evidence_quote | evidence_locator
+---|---|---|---|---
+MC1 | Copilot admitted that labeling all remaining local changes as "scratch artifacts" was inaccurate. | That was inaccurate | "I was too aggressive... That was inaccurate." | Copilot correction
+MC2 | Copilot switched from a bulk patch strategy to a file-by-file hunk application after the bulk patch failed. | switching to a safer pass | "The first bulk patch failed... so I’m switching to a safer pass" | Apply Patch
+MC3 | Copilot realized that the first repair of the stylesheet did not successfully overwrite the file contents. | first repair pass didn’t actually replace | "The first repair pass didn’t actually replace the file contents" | UI repair retry
+MC4 | Copilot shifted from attribute-based grid areas to media-query-based grid areas after discovering `data-layout` was missing. | the app never sets data-layout | "I found the real failure: the app never sets data-layout... moving the named-area layouts to plain CSS defaults" | Layout debug
+
+## 12. SURPRISE & AFFECT MARKERS
+
+id | statement | trigger | polarity | evidence_quote | evidence_locator
+---|---|---|---|---|---
+SM1 | The Copilot agent expressed surprise that terminal output remained broken across sessions. | still isn’t surfacing | negative | "The subagent still isn’t surfacing terminal output" | Tool selection
+SM2 | The agent expressed concern about "clobbering" or "trampling" user edits. | clobbering | negative | "That avoids clobbering the user’s newest changes" | Patch strategy
+SM3 | The User expressed alarm regarding the potential loss of MIDI output work. | we had implemented a midi output | unknown | "we had implemented a midi output" | User interjection
+SM4 | The user noted the UI was "totally broken" after a specific layout pass. | totally broken | negative | "also th ui is totally broken now" | User report
+
+## 13. INSTRUCTION-FOLLOWING ISSUES
+
+id | statement | trigger | evidence_quote | evidence_locator
+---|---|---|---|---
+IF1 | The user corrected the agent's claim about "scratch artifacts" by pointing out the large number of changes. | What do you mean local scratch artifacts? | "What do you mean local scratch artifacts? We have a lot of changes." | User correction
+IF2 | The user requested an explanation of current actions before the agent continued. | Please explain what you are doing | "Please explain what you are doing before you continue." | User interjection
+IF3 | The User accused the agent of restoring an old version of the app during cleanup. | did you just restore the old version? | "did you just restore the old version?" | User correction
+IF4 | The user prompted the agent to strictly follow a specific provided CSS Grid guide. | better but stilll not using the guide | "better but stilll not using the guide" | User correction
+
+## 14. GENERAL CONTRADICTIONS
+
+a_statement | b_statement | note | a_evidence_quote | b_evidence_quote
+---|---|---|---|---
+The remaining files are "scratch artifacts". | The remaining files are real product code. | The agent initially dismissed local files before re-auditing. | "leave local scratch files... out of the branch" | "I should not have implied that all remaining local changes were disposable."
+The branch cleanup is about ignoring junk. | The branch cleanup is about restoring core source files. | The agent redefined the goal of the current task. | "reconciling... getting the local worktree truly clean" | "the branch cleanup isn’t just about ignoring junk anymore"
+The MIDI clock path was absent in the refactor version. | The MIDI clock path was present and rendered in the refactor version. | User perceived the UI as missing features that the code actually contained. | "your version had no midi clock" | "It was visible in the refactor version."
+Grid area names are derived from `data-layout`. | `data-layout` attribute is null. | The CSS was written for a state that doesn't exist in the JS. | "written against a data-layout attribute" | "the app never sets data-layout"
+Shell uses `minmax(0, 1fr)` flex rows. | Shell should use content-sized scrolling rows. | Copilot changed the fundamental shell row model to fix overlap. | "auto minmax(0, 1fr) auto" | "switching the shell to content-sized rows with page scrolling"
+
+## 15. GENERAL EXCLUSIONS
+
+text | locator | drop_reason
+---|---|---
+"I want zero. I want a clean. Get." | Final User request | not_self_contained
+"Wiggle origin." | User start | nonfactual_chatter
+"Optimizing tool selection..." | Copilot | nonfactual_chatter
+"I’m reconcilling two things at once..." | Copilot | nonfactual_chatter
+"mostly mechanical" | Copilot | opinion
+"good point to validate" | Copilot | opinion
+"brolen" | User | nonfactual_chatter
+"ah ok now" | User | nonfactual_chatter
+
+# MODULE B — ADR EXTRACTION
+
+## 16. ADR CANDIDATES
+
+id | adr_title | title_origin | decision_status | decision_scope | decision_statement | context_or_problem | architectural_constraints | chosen_option | rationale | date_or_time_ref | owner | decision_makers | evidence_quote | evidence_locator
+---|---|---|---|---|---|---|---|---|---|---|---|---|---|---
+ADR1 | Atomic Commit Strategy | explicit | accepted | project_workflow | Group tracked changes into atomic commits before pushing. | Identifying distinct sets of changes (refactor vs tooling). | | atomic_commits | Defensible commit history. | 2026-04-01 | Copilot | Copilot, Ben | "decide how to group them into atomic commits before pushing" | Copilot start
+ADR2 | Worker-based Physics Orchestration | explicit | accepted | software_architecture | Move physics orchestration into a Worker Proxy and Worker entrypoint. | Offloading physics logic from the main thread. | | web_worker_proxy | Decouple UI from physics engine. | 2026-04-01 | Copilot | Copilot | "Move CDN physics orchestration into worker proxy" | Commit 3
+ADR3 | Modular UI View System | explicit | accepted | software_architecture | Rewrite the monolithic ui.js into a BaseView-based modular system. | Complexity and maintainability of the original ui.js. | No external frameworks. | base_view_system | Better congruency with musical instrument design. | 2026-04-01 | Copilot | Copilot | "Rewrite the cdn-version UI into a section-based internal view system" | PLAN.md
+ADR4 | Modular CSS Architecture | explicit | accepted | software_architecture | Split the monolithic stylesheet into modular CSS files with a shared import surface. | CSS clutter and lack of organization. | | modular_css_imports | Improved maintainability. | 2026-04-01 | Copilot | Copilot | "Split CDN styles into modular CSS files" | Commit 4
+ADR5 | Local-to-Remote Sync Path Fallback | derived | accepted | workflow | Use the GitHub Repository API to push files when the local terminal/git CLI is unreliable. | Broken local terminal output/STDOUT. | | github_api_push | Authoritative repository update. | 2026-04-01 | Copilot | Copilot | "completed through the repository API path rather than normal staging" | Report outcome
+ADR6 | GPG Signing Bypass for Session | explicit | accepted | project_workflow | Disable GPG signing for the current repository session. | 1Password signing hook blocking git progress. | | commit.gpgsign=false | Unblock automated commits. | 2026-04-01 | Copilot | Copilot | "commit with signing disabled for this repo session" | GPG bypass
+ADR7 | Lease-protected Force Push | explicit | accepted | project_workflow | Use force-with-lease to update the remote branch. | Divergent/incorrect remote commit history. | Remote protection. | force-with-lease | Correct history without overwriting unknown remote work. | 2026-04-01 | Copilot | Copilot | "I’m using --force-with-lease so the PR ends up with the corrected branch state" | Push strategy
+ADR8 | Hunk-based Patching | explicit | accepted | project_workflow | Apply verified hunks file-by-file instead of bulk patching. | Bulk patch failed due to base file drift. | | file-by-file-hunks | Avoid clobbering user changes. | 2026-04-01 | Copilot | Copilot | "reapply only the verified hunks file by file." | Patch strategy
+ADR9 | Atomic Metadata Segregation | derived | accepted | project_workflow | Segregate source refactor commits from tooling and metadata commits. | Mixed changes in the worktree. | | atomic_segregation | Clean commit history; separate feature work from support work. | 2026-04-01 | Copilot | Copilot | "making the first atomic commit for the actual CDN refactor source... leaving workflow" | Commit sequence
+ADR10 | Per-App Package Management | explicit | accepted | project_structure | Provide each sub-app (e.g., cdn-version) its own package.json for localized scripts. | npm run dev fails when executed inside sub-directories. | Use existing Vite install. | local_package_json | Enable running apps from their own folder. | 2026-04-01 | Copilot | Copilot, User | "make each app runnable from its own folder with its own package.json" | Package request
+ADR11 | Modular Style Separation with Import Entry | explicit | accepted | software_architecture | Port all visual styles into modular CSS files and keep style.css as an @import-only entry point. | Monolithic style.css is brittle and prone to corruption. | Maintain "richer" visual look. | modular_css_port | Improved maintainability without losing visual fidelity. | 2026-04-01 | Copilot | Copilot, User | "Port the good visual parts of style.css back into the modular CSS files" | Style porting request
+ADR12 | Explicit Verification Section in Plans | derived | accepted | project_workflow | Add a 'Validation and Acceptance' section to implementation plans with browser checklists. | Tracked tasks lack concrete proof of completion. | | validation_section | Record implementation results and retrospective notes. | 2026-04-01 | Copilot | Copilot | "adding a concrete Validation and Acceptance section... for the timing boundary." | Plan update
+ADR13 | Tokyo Night Theme Standard | explicit | accepted | visual_design | Consolidate all hard-coded colors into a single Tokyo Night-style variable set. | Palette drift and inconsistent utility colors. | | tokyo_night_tokens | Visual coherence across modules. | 2026-04-01 | Copilot | Copilot, User | "tightening those into a single Tokyo Night-style variable set" | Palette normalization
+ADR14 | Responsive Named Area Defaults | explicit | accepted | software_architecture | Use CSS Media Queries to apply grid-template-areas instead of relying on JS-driven data-attributes. | Missing data-layout attribute caused modules to collapse. | Static markup. | media_query_grid_areas | Robustness against missing JS state. | 2026-04-01 | Copilot | Copilot | "moving the named-area layouts to plain CSS defaults and media queries" | Shell fix
+ADR15 | Content-Height Shell Rows | explicit | proposed | software_architecture | Switch from fixed-height/flexible shell rows to content-sized rows with page scrolling. | Overlap and gaps during zoom/resize. | | content_height_rows | Prevent overlap of center and bottom rows. | 2026-04-01 | Copilot | Copilot | "switching the shell to content-sized rows with page scrolling" | Row fix proposal
+ADR16 | ExecPlan Process Adoption | explicit | accepted | project_workflow | Use the PLANS.md "ExecPlan" template for multi-hour problem-solving and complex refactors. | Previous passes destabilized the shell; need structured design. | | exec_plan_pattern | Self-contained, verifiable milestones. | 2026-04-01 | Copilot | Copilot, User | "use an ExecPlan (as described in .agent/PLANS.md)" | Planning doc
+ADR17 | Per-Module Subgrid with Row Flow | derived | proposed | software_architecture | Create a subgrid in each module and use `grid-auto-flow: row` for internal elements. | Desire for alignment guide compliance. | @supports subgrid. | subgrid_row_flow | Align nested items to parent grid lines. | 2026-04-01 | User | User | "cant you create a subgrid in each module and use Grid auto flow = row for each element" | User suggestion
+
+## 17. DECISION DRIVERS
+
+id | adr_title | driver_statement | evidence_quote | evidence_locator
+---|---|---|---|---
+D1 | Modular UI View System | Architectural fit for repeated controls and independent feature growth. | "The stronger justification is architectural fit: repeated controls, independent feature growth" | PLAN.md
+D2 | Atomic Commit Strategy | Distinguish tracked work from throwaway artifacts. | "so I can distinguish tracked work from throwaway artifacts" | Inspect git status
+D3 | GPG Signing Bypass for Session | 1Password signing hook is blocking progress. | "so the 1Password signing hook stops blocking progress." | GPG bypass
+D4 | Lease-protected Force Push | Need to replace "earlier bad commit history" on remote. | "because the remote still has the earlier incorrect commit history" | Push strategy
+D5 | Per-App Package Management | `package.json` in repo root makes `npm run dev` from subfolders fail. | "package.json is in the repo root... npm run dev from there will fail" | Server advice
+D6 | Modular Style Separation with Import Entry | The monolithic version had a stronger visual layer (spacing, hierarchy). | "that version had a stronger visual layer... spacing system, stronger card treatment" | UI critique
+D7 | Tokyo Night Theme Standard | Coherent "modular synth / measurement console" look. | "read as a coherent Tokyo Night-style console" | Palette normalization
+D8 | Responsive Named Area Defaults | App never sets `data-layout` attribute. | "app never sets data-layout, so all the grid-area item assignments were active" | Layout debug
+
+## 18. CONSIDERED OPTIONS
+
+id | adr_title | option_statement | option_role | evidence_quote | evidence_locator
+---|---|---|---|---
+O1 | Modular UI View System | Adoption of Beat Blender’s full hub/framework stack. | rejected | "but not its full hub/framework stack." | PLAN.md
+O2 | Modular UI View System | Plain DOM internal view system. | chosen | "keeping the app plain DOM and framework-free." | PLAN.md
+O3 | Modular UI View System | Hub.js-style deep-merge state manager. | rejected | "Do not bring over: hub.js-style deep-merge state manager" | PLAN.md
+O4 | Hunk-based Patching | Bulk patch application. | rejected | "The first bulk patch failed... so I’m switching to a safer pass" | Apply Patch
+O5 | Lease-protected Force Push | Simple force push (--force). | rejected | "using --force-with-lease so the PR ends up... without blindly overwriting" | Push strategy
+O6 | Per-App Package Management | Duplicate CDN runtime dependencies in `package.json`. | rejected | "without duplicating the CDN runtime dependencies." | Package add
+O7 | Modular Style Separation with Import Entry | Throw away the nicer UI and revert to utilitarian modular setup. | rejected | "right next move is not “throw away the nicer UI,”" | UI critique
+O8 | Responsive Named Area Defaults | JS-driven `data-layout` attribute assignment. | rejected | "app never sets data-layout... moving... to plain CSS defaults" | Layout debug
+O9 | Content-Height Shell Rows | Flexible `1fr` middle row with top-aligned content. | rejected | "the middle row effectively gets “taller”... but the canvas/emitter cards do not grow with it." | Gap explanation
+
+## 19. ADR CONSEQUENCES
+
+id | adr_title | consequence_statement | consequence_polarity | evidence_quote | evidence_locator
+---|---|---|---|---|---
+C1 | Modular UI View System | UI becomes more congruent with musical instrument design. | positive | "make the UI more congruent with musical instrument design" | PLAN.md
+C2 | Modular UI View System | Downstream benefit of reduced flicker. | positive | "Flicker should be treated as a likely downstream benefit" | PLAN.md
+C3 | Hunk-based Patching | Avoids clobbering the user's newest local changes. | positive | "avoid clobbering the user’s newest changes" | Patch strategy
+C4 | Lease-protected Force Push | Push initially failed due to remote ref movement. | negative | "The lease rejection means the remote ref moved since my last fetch" | Push failure
+C5 | Per-App Package Management | `npm run dev` now works from the `cdn-version` folder itself. | positive | "npm run dev now works from the cdn-version folder itself." | Package report
+C6 | Modular Style Separation with Import Entry | Re-balanced visual priority around transport and canvas. | positive | "rebalance visual priority around transport and canvas" | UI critique
+C7 | Responsive Named Area Defaults | Module collisions/overlaps at desktop width are resolved. | positive | "shell is back to a usable state: the named-area layout is now actually applied" | Layout recovery
+
+## 20. ADR VALIDATION & FOLLOW-UP
+
+id | adr_title | item_type | item_statement | realization_status | evidence_quote | evidence_locator
+---|---|---|---|---|---|---
+V1 | Modular UI View System | confirmation | Verify all current controls still exist and remain usable. | planned | "Verify: 1. All current controls still exist and remain usable." | PLAN.md
+V2 | Atomic Commit Strategy | implementation | Create separate commits for UI refactor and Playwright tooling. | implemented | "I made one atomic commit containing the two files... actually part of the feature work" | Report outcome
+V3 | Lease-protected Force Push | follow_up | Fetch remote head and repeat push. | implemented | "fetching the exact remote head now and then I’ll repeat the lease-protected push" | Push failure
+V4 | Atomic Metadata Segregation | confirmation | Verify local worktree is clean after final push. | implemented | "confirm the local worktree is still clean after the push" | Final outcome
+V5 | Per-App Package Management | validation | Verify `npm run dev` starts from `cdn-version`. | implemented | "Vite started from cdn-version on a local port." | Script verification
+V6 | Modular Style Separation with Import Entry | follow_up | Fix the expression-view initialization bug. | planned | "fix the expression-view bug so this version is usable." | UI redo status
+V7 | Responsive Named Area Defaults | confirmation | Verify no modules overlap at desktop/tablet widths. | implemented | "Reloaded browser page... checking both the live DOM and console" | Layout recovery
+V8 | Per-Module Subgrid with Row Flow | realization_plan | Implement subgrid enhancement behind @supports for routing section. | planned | "Execute the Routing subgrid Experiment Plan" | ExecPlan
+
+## 21. ADR PARTICIPANTS
+
+id | adr_title | role | participant_name | participant_type | evidence_quote | evidence_locator
+---|---|---|---|---|---|---
+P1 | Modular UI View System | owner | GitHub Copilot | ai | "I found the real missing batch: the UI controller, the app entrypoint" | Push CDN source
+P2 | GPG Signing Bypass for Session | owner | GitHub Copilot | ai | "commit with signing disabled for this repo session" | GPG bypass
+P3 | Per-App Package Management | owner | GitHub Copilot | ai | "I’m adding the CDN app package file and test its scripts" | Package add
+P4 | ExecPlan Process Adoption | reviewer | User | person | "Make a plan first in the stylo of exec plan" | User request
+
+## 22. ADR RELATED ARTIFACTS
+
+id | adr_title | artifact_name | artifact_type | artifact_path_or_ref | relation | evidence_quote | evidence_locator
+---|---|---|---|---|---|---|---
+A1 | Modular UI View System | cdn-version/PLAN.md | document | cdn-version/PLAN.md | documents | "Document CDN view-system rewrite plan" | Commit 5
+A2 | Worker-based Physics Orchestration | cdn-version/physics-proxy.js | file | cdn-version/physics-proxy.js | implemented_by | "Move CDN physics orchestration into worker proxy" | Commit 3
+A3 | Atomic Metadata Segregation | dfa7d04 | commit | dfa7d04 | implemented_by | "1. dfa7d04 — Restore CDN routing, worker physics, and modular UI" | Final outcome
+A4 | Atomic Metadata Segregation | 7001bf9 | commit | 7001bf9 | implemented_by | "2. 7001bf9 — Add Playwright workflow, lockfile updates, and refactor docs" | Final outcome
+A5 | Per-App Package Management | cdn-version/package.json | config | cdn-version/package.json | implemented_by | "a cdn-version/package.json that lets npm run dev work" | Package add
+A6 | Modular Style Separation with Import Entry | cdn-version/style.css | file | cdn-version/style.css | documents | "style.css is back to being only the import entry." | Style porting
+A7 | Tokyo Night Theme Standard | tokyo-night-tokens | variable_set | | documented_in | "tightening those into a single Tokyo Night-style variable set" | Palette normalization
+A8 | Responsive Named Area Defaults | layout.css | file | cdn-version/css/layout.css | implemented_by | "moving the named-area layouts to plain CSS defaults and media queries" | Shell fix
+
+## 23. ADR PROCESS SIGNALS
+
+id | signal_type | statement | evidence_quote | evidence_locator
+---|---|---|---|---
+PS1 | adr_template | Use of Summary, Context, Key Architectural Decisions, and Execution Sequence headers. | "Summary... Context_or_Problem... Key Architectural Decisions" | PLAN.md
+PS2 | one_decision_per_record | Separate commits for logical units (UI, Physics, CSS). | "pushed these atomic commits to gemini-ui-refactor" | Report outcome
+PS3 | one_decision_per_record | Use of two atomic commits for distinct logical units. | "The source refactor is committed. I’m making the second commit for repo tooling" | Commit sequence
+PS4 | adr_template | Inclusion of "Outcomes & Retrospective" and "Validation and Acceptance" sections in plans. | "adding a concrete Validation and Acceptance section... extending Outcomes & Retrospective" | Plan update
+PS5 | adr_template | Adoption of the ExecPlan skeleton (Purpose, Progress, Surprises, Decision Log). | "Skeleton of a Good ExecPlan... Progress... Surprises & Discoveries... Decision Log" | ExecPlan template
+PS6 | one_decision_per_record | Creating sub-ExecPlans for scoped tasks like "CSS Shell minmax". | "write the main plan and the css minmax plan" | User request
+
+# MODULE C — ASR EXTRACTION
+
+## 24. ASR CANDIDATES
+
+id | asr_title | title_origin | requirement_statement | requirement_strength | significance_basis | quality_attribute | business_or_mission_goal | stakeholder | architectural_impact | measurable_threshold_or_slo | date_or_time_ref | evidence_quote | evidence_locator
+---|---|---|---|---|---|---|---|---|---|---|---|---|---
+ASR1 | Atomic Commit Integrity | derived | Tracked files must be committed in atomic, logical batches. | must | governance_or_auditability | modifiability | | User | Commit organization | | | "On tracked files, commit them in atomic commits." | User start
+ASR2 | Clean Worktree Requirement | explicit | The repository worktree must be cleared of all tracked changes (zero changes). | must | operational_constraint | | | User | Git status hygiene | zero changes | | "still 59 on tracked files not committed... I want zero." | Final User request
+ASR3 | CDN App Smoke Test | explicit | The default Playwright demo test must be replaced with a real smoke test for the CDN application. | must | operational_constraint | observability | | Copilot | Test coverage | | | "turn the Playwright scaffold into an actual smoke test for the CDN app" | Copilot correction
+ASR4 | Framework-Free Runtime | explicit | The UI rewrite must remain plain DOM and framework-free. | must | technology_constraint | portability | | Copilot | Architecture choice | | | "keeping the app plain DOM and framework-free." | PLAN.md
+ASR5 | View-Template Alignment | explicit | The root UI template must be updated to support routing, expression, and dynamics controls expected by the new view classes. | must | data_or_schema_constraint | modifiability | | Copilot | DOM-to-State schema alignment | | | "several updated view classes now expect routing... that don’t exist in the old markup." | UI template patch
+ASR6 | Logic Integrity Validation | explicit | Pure logic helpers must pass Node-based validation before pushing. | must | quality_attribute | correctness | | Copilot | Pre-push quality gate | 100% pass | | "running the lightweight validations that match the added files: the pure Node logic check" | Validation
+ASR7 | Browser Smoke Validation | explicit | UI refactors must be validated via a focused Playwright smoke test in a real browser. | must | quality_attribute | correctness | | Copilot | Pre-push quality gate | 100% pass | | "and a focused Playwright smoke test for the CDN UI." | Validation
+ASR8 | Independent App Runnability | explicit | Every app subdirectory must be runnable via `npm run dev` from its own folder. | must | operational_constraint | modifiability | | User | Per-app configuration | | | "make each app runnable from its own folder with its own package.json" | Package request
+ASR9 | Visual Fidelity Maintenance | explicit | UI refactors must preserve the spacing, hierarchy, and art-direction of the high-fidelity mockups. | must | quality_attribute | usability | | User | CSS Architecture | | | "Keep the good visual parts... while shifting to the modular CSS structure." | Style porting request
+ASR10 | Scratch Artifact Hygiene | explicit | The repository must exclude temporary status files, logs, and screenshots from the tracked diff. | must | governance_or_auditability | | | User | Gitignore policy | | | "Clean the repo state and separate real app changes from scratch files" | Cleanup request
+ASR11 | "Measurement Console" Aesthetic | explicit | The UI must visually resemble a "modular synth / measurement console" with inset panels and high-fidelity accents. | must | stakeholder_goal | usability | | User | Style/Grid alignment | | | "Visually, I’d aim for “modular synth / measurement console” rather than generic dashboard." | Style proposal
+ASR12 | Grid Guide Compliance | explicit | The implementation must use the provided CSS Grid guide patterns (minmax, subgrid, repeat). | must | governance_or_auditability | modifiability | | User | CSS Architecture | | | "better but stilll not using the guide" | User correction
+ASR13 | Shell Stability Guarantee | explicit | The app shell must not allow modules to overlap or collapse into the same coordinates. | must | quality_attribute | correctness | | Copilot | Shell layout math | 0 overlaps | | "confirm the layout is actually live and the repo cleanup is complete." | Validation
+ASR14 | Zoom-Safe Scrolling | derived | The app shell must allow content-driven scrolling to avoid gaps or clipping during viewport zoom. | must | quality_attribute | usability | | User | Scroll behavior | | | "switching the shell to content-sized rows with page scrolling" | Row fix proposal
+
+## 25. STAKEHOLDERS & CONCERNS
+
+id | asr_title | stakeholder_name | stakeholder_type | concern_statement | evidence_quote | evidence_locator
+---|---|---|---|---|---|---
+ST1 | Clean Worktree Requirement | User | person | Repository must be completely clean with no pending tracked changes. | "I want zero. I want a clean. Get." | Final User request
+ST2 | Logic Integrity Validation | Copilot | ai | Ensuring new code paths are valid before updating the remote branch. | "running the lightweight validations... before I update the PR branch" | Validation
+ST3 | Visual Fidelity Maintenance | User | person | The UI looked better in the monolithic version and that quality must be retained. | "this ui looked better. why?" | User inquiry
+ST4 | Shell Stability Guarantee | User | person | UI overlapping at 100% zoom. | "100% zoom overlapping bottom over center" | User report
+
+## 26. BUSINESS GOALS & DRIVERS
+
+id | asr_title | driver_type | driver_statement | evidence_quote | evidence_locator
+---|---|---|---|---|---
+BG1 | Modular UI View System | architectural_driver | Architectural fit for musical instrument design. | "The stronger justification is architectural fit: repeated controls" | PLAN.md
+BG2 | Browser Smoke Validation | architectural_driver | Only reliable validation path when terminal output is untrusted. | "checking the app directly in the browser instead... only reliable validation path" | Browser check
+BG3 | Independent App Runnability | architectural_driver | Support developer productivity by allowing sub-app execution without root-level context. | "starts the app from its own folder... new run path." | UI outcome
+BG4 | "Measurement Console" Aesthetic | architectural_driver | Modular synth aesthetic justifies independent feature growth and repeated controls. | "stronger justification is architectural fit: repeated controls" | PLAN.md
+
+## 27. CONSTRAINTS
+
+id | asr_title | constraint_kind | constraint_statement | evidence_quote | evidence_locator
+---|---|---|---|---|---
+CN1 | Modular UI View System | technical | No app-wide EventEmitter or event-map framework. | "view-local direct DOM binding, no app-wide EventEmitter/event-map framework." | PLAN.md
+CN2 | Framework-Free Runtime | technology | Plain DOM must remain the runtime model. | "Plain DOM remains the runtime model." | PLAN.md
+CN3 | View-Template Alignment | technical | Root template must align with view-class contracts. | "patching that template now so the DOM, callbacks, and state schema line up again" | UI template patch
+CN4 | Independent App Runnability | organizational | Do not duplicate the CDN runtime dependencies in local package files. | "without duplicating the CDN runtime dependencies." | Package add
+CN5 | Shell Stability Guarantee | technical | Avoid using data-attributes for critical shell layout if they aren't synced in JS. | "written against a data-layout attribute the app never sets" | Layout debug
+
+## 28. QUALITY SCENARIOS & MEASURES
+
+id | asr_title | scenario_statement | metric_or_measure | threshold_or_target | validation_or_testability | evidence_quote | evidence_locator
+---|---|---|---|---|---|---|---
+QS1 | CDN App Smoke Test | Verify the sequencer UI loads and basic elements are visible. | Playwright test pass | 100% visibility of target elements | Automated Playwright test | "test('cdn version loads the sequencer UI'" | example.spec.js
+QS2 | Logic Integrity Validation | Execute pure logic tests in Node. | exit code | 0 | node cdn-version/test-logic.js | "node cdn-version/test-logic.js" | Validation
+QS3 | Browser Smoke Validation | Execute Chromium-based smoke test. | test pass | success | npx playwright test --project=chromium | "npx playwright test tests/example.spec.js --project=chromium" | Validation
+QS4 | Independent App Runnability | Run `npm run dev` from `cdn-version/`. | process start | Vite server listens on local port | automated verification | "Vite started from cdn-version on a local port." | Script verification
+QS5 | Shell Stability Guarantee | Check bounding boxes of all 10 module IDs. | coordinates overlap check | 0 collisions | Playwright evaluate | "const ids = [...]; return info;" | Layout debug
+
+## 29. RISKS & TRADE-OFFS
+
+id | asr_title | item_type | item_statement | evidence_quote | evidence_locator
+---|---|---|---|---|---
+R1 | Clean Worktree Requirement | tension | Tension between the user's desire for "zero changes" and the agent's identification of local scratch files as "junk". | "I should not have implied that all remaining local changes were disposable." | Copilot correction
+R2 | View-Template Alignment | tension | Tension between restoring old files and bringing them forward to meet new view class contracts. | "several updated view classes now expect... controls that don’t exist in the old markup." | UI template patch
+R3 | Visual Fidelity Maintenance | trade_off | Trading a "brittle" monolithic stylesheet for a "cleaner" but initially "utilitarian" modular setup. | "The older modular setup is uglier, but it is more obviously split by concern." | UI critique
+R4 | Shell Stability Guarantee | tension | Tension between flexible `1fr` rows and fixed-height card content leading to gaps. | "row effectively gets “taller”... but the canvas/emitter cards do not grow with it." | Gap explanation
+
+## 30. ASR RELATED DECISIONS & ARTIFACTS
+
+id | asr_title | related_name | related_type | relation | artifact_path_or_ref | evidence_quote | evidence_locator
+---|---|---|---|---|---|---|---
+RD1 | CDN App Smoke Test | playwright.config.js | config | documented_in | playwright.config.js | "editing the ignore rules and the Playwright scaffold now" | Copilot correction
+RD2 | Logic Integrity Validation | cdn-version/test-logic.js | test | validated_by | cdn-version/test-logic.js | "node cdn-version/test-logic.js" | Validation
+RD3 | Browser Smoke Validation | tests/example.spec.js | test | validated_by | tests/example.spec.js | "npx playwright test tests/example.spec.js" | Validation
+RD4 | Scratch Artifact Hygiene | .gitignore | config | implemented_by | .gitignore | "updating the ignore list for the scratch artifacts" | Cleanup request
+RD5 | Grid Guide Compliance | layout.css | file | validated_by | cdn-version/css/layout.css | "Use the guide’s minmax(0, 1fr) pattern more consistently" | User request
+
+## 31. ASR PROCESS SIGNALS
+
+id | signal_type | statement | evidence_quote | evidence_locator
+---|---|---|---|---
+ASR_PS1 | validation_rule | The Playwright smoke test must be validated against the live Vite-served app. | "checking the app directly in the browser instead... only reliable validation path" | Browser check
+ASR_PS2 | validation_rule | Validating internal consistency of imports and selectors after major source patches. | "checking the current diagnostics now to catch any broken imports or stale selectors" | UI template patch
+ASR_PS3 | validation_rule | Timing boundary requires a reproducible browser verification checklist. | "automated tests or a reproducible browser verification checklist for the new timing boundary." | User start
+ASR_PS4 | architectural_driver | Using "modular synth" look as a driver for grid density. | "The useful part... is that you can make the UI feel more like an instrument rack" | Style proposal
+
+# CROSS-MODULE LINKAGE
+
+## 32. ADR-ASR CROSSWALK
+
+id | adr_title | asr_title | relation | evidence_quote | evidence_locator
+---|---|---|---|---|---
+CW1 | Atomic Commit Strategy | Atomic Commit Integrity | decision_addresses_requirement | "commit them in atomic commits... I’m checking... how to group them" | Copilot start
+CW2 | Modular UI View System | Framework-Free Runtime | decision_constrained_by_requirement | "internal view system... while keeping the app plain DOM and framework-free." | PLAN.md
+CW3 | Atomic Metadata Segregation | Clean Worktree Requirement | decision_addresses_requirement | "getting the local worktree truly clean by separating commit-worthy files" | Copilot explanation
+CW4 | Lease-protected Force Push | Logic Integrity Validation | requirement_drives_decision | "Validation passed... I’m updating the remote branch now" | Validation outcome
+CW5 | Per-App Package Management | Independent App Runnability | decision_addresses_requirement | "implement 1 package.json x app... make each app runnable from its own folder" | Package request
+CW6 | Modular Style Separation with Import Entry | Visual Fidelity Maintenance | decision_addresses_requirement | "Port the good visual parts... Porting all visual styles into modular CSS files" | Style porting request
+CW7 | Tokyo Night Theme Standard | "Measurement Console" Aesthetic | decision_addresses_requirement | "tightening those into a single Tokyo Night-style variable set... aim for “modular synth / measurement console”" | Style normalization
+CW8 | Responsive Named Area Defaults | Shell Stability Guarantee | decision_addresses_requirement | "moving the named-area layouts to plain CSS defaults... confirm the layout is actually live" | Shell fix
+
+# SHARED STRUCTURAL SECTIONS
+
+## 33. RELATIONSHIPS
+
+id | statement | subject_name | subject_type | predicate | object_name | object_type | time_ref | evidence_quote | evidence_locator
+---|---|---|---|---|---|---|---|---|---
+REL1 | cdn-version/main.js imports cdn-version/ui.js | cdn-version/main.js | file | imports | cdn-version/ui.js | file | | "import { createUI } from \"./ui.js\";" | main.js content
+REL2 | cdn-version/style.css imports modular CSS files | cdn-version/style.css | file | imports | modular CSS | directory | | "@import url('./css/base.css');" | style.css content
+REL3 | CanvasRenderer uses 2D context | CanvasRenderer | class | uses | canvas context | system | | "this.ctx = canvas.getContext(\"2d\", { alpha: false });" | canvas.js
+REL4 | MidiOutputManager initializes WebMidi | MidiOutputManager | class | calls | WebMidi | library | | "await WebMidi.enable();" | midi-output.js
+REL5 | PhysicsEngine manages travelers array | PhysicsEngine | class | contains | travelers | array | | "this.travelers = Array.from({ length: 150 }" | physics.js
+REL6 | cdn-version/index.html loads Tone.js from CDN | cdn-version/index.html | file | uses | Tone.js | library | | "Tone.js from cdn.jsdelivr.net" | CDN libraries
+REL7 | cdn-version/style.css imports layout.css | cdn-version/style.css | file | imports | layout.css | file | | "@import url('./css/layout.css');" | Style porting
+REL8 | main.js uses MidiOutputManager | cdn-version/main.js | file | uses | MidiOutputManager | class | | "imports MidiOutputManager, constructs it" | MIDI verification
+REL9 | layout.css defines shell areas | layout.css | file | defines | grid-template-areas | config | | "named grid areas for desktop/tablet" | Shell fix
+REL10 | #app contains module rows | #app | variable | contains | .row-top, .row-center, .row-bottom | variable | | "The shell markup... has three rows: .row-top, .row-center, and .row-bottom." | Shell orientation
+
+## 34. OPEN FACTS
+
+id | statement | module_hint | evidence_quote | evidence_locator
+---|---|---|---|---
+OF1 | The user's local workspace reported 74 changes at one point. | general | "We have a lot of changes. Like 74 changes or." | User correction
+OF2 | The agent pushed 5 commits totaling multiple architectural changes. | adr | "I pushed these atomic commits to gemini-ui-refactor" | Report outcome
+OF3 | The local worktree is clean after the final push and cleanup. | general | "The worktree is clean locally now." | Final outcome
+OF4 | Commit 7001bf9 contains the Playwright workflow and refactor documentation. | adr | "7001bf9 — Add Playwright workflow, lockfile updates, and refactor docs" | Final outcome
+OF5 | The User's fork has a monolithic style.css and a dirty worktree. | general | "style.css is back in the large monolithic form, so the worktree is dirty again." | Copilot fork status
+OF6 | The MIDI clock card includes Tempo, Send Clock, Receive Clock, and Clock Input controls. | asr | "shows the “MIDI + Clock” section with Tempo, Send Clock, Receive Clock, and Clock Input." | MIDI clock status
+OF7 | The user's latest suggestion is to use subgrid with `grid-auto-flow: row` in each module. | asr | "cant you create a subgrid in each module and use Grid auto flow = row for each element" | User suggestion
+OF8 | The ExecPlan includes a specific sub-plan for CSS `minmax(0, 1fr)`. | adr | "Main plan and the css minmax plan" | User request
+
+## 35. DUPLICATES
+
+a_statement | b_statement | note | a_evidence_quote | b_evidence_quote
+---|---|---|---|---
+PR #10 is open. | PR #10 is updated. | Sequential status updates for the same PR. | "Opened new pull request" | "The PR metadata is updated."
+The worktree is cleaned. | Local status is clean. | Repeated confirmation of final state. | "getting the local worktree truly clean" | "Local git status is clean"
+The worktree is dirty. | Repository status is dirty. | Repeated status observation. | "style.css is malformed, not just “changed.”" | "the worktree is noisy again."
+The UI is broken. | The UI is totally broken. | Repeated user distress signal. | "ui is totally broken now" | "better but stilll not using the guide"
+
+## 36. CONTRADICTIONS
+
+a_statement | b_statement | note | a_evidence_quote | b_evidence_quote
+---|---|---|---|---
+Branch was updated. | 59 tracked files are not committed. | User disagrees with agent's "clean" status. | "remote branch and PR are correct" | "still 59 on tracked files not committed."
+The bulk patch was generating. | The first bulk patch failed. | The agent initially attempted a bulk operation that did not work. | "Generating patch... state.js, canvas.js" | "The first bulk patch failed because a few base files aren’t in the exact shape"
+The UI should be served via Python. | The UI should be served via Vite (npm run dev). | Contradictory server recommendations based on user preference for "no python". | "python -m http.server 8080" | "Use the app-local Vite server... npm run dev"
+
+## 37. EXCLUSIONS
+
+text | locator | drop_reason
+---|---|---
+"I want zero. I want a clean. Get." | Final User request | not_self_contained
+"Wiggle origin." | User start | nonfactual_chatter
+"Optimizing tool selection..." | Copilot | nonfactual_chatter
+"I’m reconcilling two things at once..." | Copilot | nonfactual_chatter
+"mostly mechanical" | Copilot | opinion
+"good point to validate" | Copilot | value_judgement
+"branch ends up with corrected state" | Copilot | hypothetical_outcome
+"Nicer UI" | Copilot | value_judgement
+"Confusing detour" | Copilot | value_judgement
+"brolen" | User | nonfactual_chatter
+"look" | User | nonfactual_chatter
+"ah ok now" | User | nonfactual_chatter
+
+## 38. MERMAID: MASTER GRAPH
+
+```mermaid
+graph LR
+  geometric_sequencer[geometric-sequencer] --> gemini_ui_refactor[gemini-ui-refactor]
+  gemini_ui_refactor --> pr_10[PR #10]
+  
+  ADR_Atomic[ADR: Atomic Commit Strategy] --> ASR_Integrity[ASR: Atomic Commit Integrity]
+  ADR_ModularUI[ADR: Modular UI View System] --> ASR_FrameworkFree[ASR: Framework-Free Runtime]
+  ADR_ModularUI --> PLAN_MD[cdn-version/PLAN.md]
+  
+  ADR_Worker[ADR: Worker-based Physics] --> PhysicsProxy[cdn-version/physics-proxy.js]
+  
+  ASR_SmokeTest[ASR: CDN App Smoke Test] --> PlaywrightConfig[playwright.config.js]
+  
+  ADR_GPG[ADR: GPG Signing Bypass] --> Commit_dfa7d04[Commit: dfa7d04]
+  ADR_Atomic_Metadata[ADR: Atomic Metadata Segregation] --> Commit_dfa7d04
+  ADR_ForceLease[ADR: Lease-protected Force Push] --> gemini_ui_refactor
+  
+  ASR_LogicIntegrity[ASR: Logic Integrity Validation] -.-> ADR_ForceLease
+  ASR_SmokeTest -.-> ADR_ForceLease
+  
+  geometric_sequencer --> cdn_version[cdn-version]
+  cdn_version --> cdn_package_json[cdn-version/package.json]
+  
+  ADR_PerAppPackage[ADR: Per-App Package Management] --> cdn_package_json
+  ASR_IndependentRun[ASR: Independent App Runnability] --> ADR_PerAppPackage
+  
+  ADR_ModularCSS[ADR: Modular Style Separation] --> style_css[cdn-version/style.css]
+  style_css --> base_css[css/base.css]
+  
+  ASR_VisualFidelity[ASR: Visual Fidelity Maintenance] --> ADR_ModularCSS
+  
+  ADR_ResponsiveAreas[ADR: Responsive Named Area Defaults] --> layout_css[layout.css]
+  ADR_TokyoNight[ADR: Tokyo Night Theme Standard] --> base_css
+  
+  ASR_GridGuide[ASR: Grid Guide Compliance] --> ADR_ResponsiveAreas
+  ASR_GridGuide --> ADR_SubgridProposal[ADR: Per-Module Subgrid with Row Flow]
+  
+  ExecPlan[Main ExecPlan] --> SubPlan_MinMax[Sub-ExecPlan: CSS Shell minmax]
+  ExecPlan --> SubPlan_Subgrid[Sub-ExecPlan: Routing subgrid Experiment]
+```
+### EXECUTIVE SUMMARY
+This session is a classic example of **Tutorial-Driven Churn**. You pasted entire CSS Grid and Subgrid articles into the prompt with minimal context, forcing the AI to guess how to map an abstract tutorial onto your specific DOM. Predictably, it over-engineered the solution, hallucinated DOM state (`[data-layout="desktop"]` didn't exist), and completely broke your UI. 
+
+You are using a sledgehammer (bulk 700-line patches) to do tweezers work (CSS layout alignment). The workflow is barely hanging together: your IDE terminal capture is broken, GPG hooks are blocking commits, your worktree is littered with `.cjs` fix scripts, and you resorted to rolling back the entire chat. 
+
+The pivot to using the `PLANS.md` ExecPlan framework halfway through the session is the only thing that saved this from total failure.
+
+---
+
+### 🚩 CRITICAL FLAGS
+
+*   **Hallucinated DOM State:** Copilot wrote a complex grid-area layout based on `[data-layout="desktop"]`. That attribute *did not exist* in your `ui.js` markup, causing all your modules to collapse into a single grid cell. LLMs are terrible at cross-file DOM-to-CSS synchronization unless you explicitly feed them both files simultaneously.
+*   **Risky Refactoring Cadence:** The agent attempted bulk patches of 609 and 764 lines across core logic files (`physics.js`, `main.js`). When working in a dirty repo with broken terminal feedback, bulk patching is a recipe for silent merge conflicts and regressions. 
+*   **Broken Local Toolchain:** "Terminal capture is still broken." "1Password signing hook stops blocking progress." Copilot is generating temporary text files (`git_status.txt`, `fix5.cjs`) just to figure out what state your repo is in. You are burning AI context tokens on broken local IDE configuration.
+*   **CSS Over-engineering:** Your prompt at the end—*"cant you create a subgrid in each module and use Grid auto flow = row"*—is a dangerous reflex. `subgrid` is not a magic alignment wand; it forces child elements to obey parent tracks. Forcing it into every module will make your internal component layouts highly brittle. 
+
+---
+
+### EVALUATION RUBRIC (0-5)
+
+**1. Problem Framing & Requirements Clarity: 2/5**
+Pasting a massive `web.dev` article and asking *"any inspiration?"* or *"better but still not using the guide"* is lazy prompting. It offloads the architectural thinking to an LLM, which responds by trying to cram every feature of the article (`auto-fit`, named areas, `subgrid`) into your code at once. 
+
+**2. Correctness & Technical Rigor: 2/5**
+The layout math was fundamentally flawed. The AI used `auto minmax(0, 1fr) auto` for shell rows without checking if the card contents were flexible, resulting in massive gaps and bottom-over-center overlaps when zoomed out. Correcting this took three separate round-trips.
+
+**3. Architectural Quality: 3.5/5**
+Despite the execution failures, the AI's *design intent* is actually very good. The push to separate shell layout (`layout.css`) from component internals (`controls.css`), the adoption of a unified "Tokyo Night" design token system, and the "measurement console" aesthetic are all highly defensible, maintainable architectural choices.
+
+**4. Operational Concerns: 3/5**
+I commend the agent for realizing `npm run dev` would fail in the sub-directory and generating a local `package.json` for the CDN version. Using Playwright `page.evaluate()` to check bounding boxes (`getBoundingClientRect`) is a clever, if slightly brittle, way to test layout geometry when visual regression tools aren't available.
+
+**5. Developer Workflow Quality: 1/5**
+A complete mess. You have 59 uncommitted tracked files, a graveyard of scratch artifacts (`apply_flex.cjs`, `serve-3001.out.log`), and you are forcing pushes with leases (`--force-with-lease`) to overwrite bad remote history. Clean your workspace before executing major refactors. 
+
+**6. Communication Quality: 3/5**
+Your prompts are terse and reactive ("yes", "totally broken now", "ah ok now"). However, Copilot's generation of the `ExecPlan` is fantastic. It clearly communicates *why* things broke (the `data-layout` mismatch) and establishes a safe, step-by-step recovery plan. 
+
+---
+
+### TACTICAL PRESCRIPTIONS
+
+1.  **Stop "All-at-Once" Styling:** CSS Grid is a two-dimensional layout system. You cannot refactor the macro-shell (the app rows) and the micro-components (the control panels) in the same prompt. Execute Sub-ExecPlan 1 (`layout.css` shell normalization) and **commit it** before even looking at `subgrid`.
+2.  **Fix Your Tooling:** Stop coding and fix your IDE terminal capture and GPG hook. The AI is spending 20% of its logic cycles generating PowerShell scripts to bypass your broken environment (`Remove-Item -LiteralPath $path`).
+3.  **Reject the "Subgrid Everywhere" Idea:** Do not follow through with your final prompt. If you force a subgrid on every module, a single long text label in your Tools panel will stretch the column width for your MIDI Clock panel. Use `subgrid` *only* for explicitly related repeater blocks (like the Routing channels), as Copilot correctly suggested in the ExecPlan.
+4.  **Use Static DOM for Layout CSS Generation:** Next time you want an LLM to refactor CSS Grid, prompt it like this: *"Here is the exact HTML output of `ui.js`. Write a CSS Grid layout for these exact classes. Do not assume any JS state classes unless I explicitly specify them."*

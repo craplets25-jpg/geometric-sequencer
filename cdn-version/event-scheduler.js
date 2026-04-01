@@ -51,4 +51,11 @@ export class EventScheduler {
         this.queue.length = 0;
         this.queueHead = 0;
     }
+
+    getStats() {
+        return {
+            queued: Math.max(0, this.queue.length - this.queueHead),
+            totalSlots: this.queue.length
+        };
+    }
 }

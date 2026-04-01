@@ -18,7 +18,11 @@ const timingDiagnostics = {
     stepsProcessed: 0,
     noteEventsEmitted: 0,
     lateEvents: 0,
-    maxLatenessMs: 0
+    maxLatenessMs: 0,
+    lastStepDurationMs: 0,
+    maxStepDurationMs: 0,
+    queueDepth: 0,
+    maxQueueDepth: 0
 };
 let diagnosticsLastLogAt = 0;
 
@@ -140,6 +144,24 @@ function stopInternalLoop() {
     }
 }
 
+function ensureTransportLoop() {
+    if (loopId !== null) {
+        return;
+    }
+
+    loopId = Tone.Transport.scheduleRepeat((time) => {
+        const stepResult = runEngineStep(time);
+        if (state.midi.clock.sendEnabled) {
+            MidiClockManager.sendTick(
+                midi.getSelectedOutput(),
+                time,
+                Tone.Transport.bpm.value,
+                stepResult.pulseCount === 1
+            );
+        }
+    }, "16n");
+}
+
 function flushScheduledEvents(time) {
     const scheduledAt = Tone.immediate();
     const events = eventScheduler.drainEventsAt(time);
@@ -168,15 +190,28 @@ function maybeLogTimingDiagnostics() {
         stepsProcessed: timingDiagnostics.stepsProcessed,
         noteEventsEmitted: timingDiagnostics.noteEventsEmitted,
         lateEvents: timingDiagnostics.lateEvents,
-        maxLatenessMs: Number(timingDiagnostics.maxLatenessMs.toFixed(3))
+        maxLatenessMs: Number(timingDiagnostics.maxLatenessMs.toFixed(3)),
+        lastStepDurationMs: Number(timingDiagnostics.lastStepDurationMs.toFixed(3)),
+        maxStepDurationMs: Number(timingDiagnostics.maxStepDurationMs.toFixed(3)),
+        queueDepth: timingDiagnostics.queueDepth,
+        maxQueueDepth: timingDiagnostics.maxQueueDepth
     });
 }
 
 function runEngineStep(time) {
+    const startedAt = performance.now();
     const stepResult = engine.tick(time);
     timingDiagnostics.stepsProcessed++;
     eventScheduler.primeFromStep(stepResult);
+    const queueStats = eventScheduler.getStats();
+    timingDiagnostics.queueDepth = queueStats.queued;
+    timingDiagnostics.maxQueueDepth = Math.max(timingDiagnostics.maxQueueDepth, queueStats.queued);
     flushScheduledEvents(time);
+    timingDiagnostics.lastStepDurationMs = performance.now() - startedAt;
+    timingDiagnostics.maxStepDurationMs = Math.max(
+        timingDiagnostics.maxStepDurationMs,
+        timingDiagnostics.lastStepDurationMs
+    );
     maybeLogTimingDiagnostics();
     return stepResult;
 }
@@ -188,27 +223,25 @@ function hasAttachedClockInput() {
 function attachClockReceiver() {
     if (!clockReceiver) {
         clockReceiver = new MidiClockManager.Receiver(
-            ({ timestamp }) => {
-                const toneTime = Tone.immediate();
-                runEngineStep(toneTime);
-                if (state.midi.clock.sendEnabled) {
-                    MidiClockManager.sendTick(
-                        midi.getSelectedOutput(),
-                        toneTime,
-                        Tone.Transport.bpm.value,
-                        engine.pulseCount === 1
-                    );
-                }
+            () => {
+                // Milestone-one external clock mode:
+                // external ticks are used for tempo-follow only;
+                // Tone transport remains the note scheduler.
             },
             () => {
-                void engine.resetTimingState();
+                engine.resetTimingState();
+                eventScheduler.clear();
+                ensureTransportLoop();
+                Tone.Transport.start();
                 update((draft) => {
                     draft.playing = true;
                     draft.waitingForExternalClock = false;
                 });
             },
             () => {
+                Tone.Transport.stop();
                 midi.stopAll();
+                eventScheduler.clear();
                 update((draft) => {
                     draft.playing = false;
                     draft.waitingForExternalClock = false;
@@ -282,6 +315,10 @@ function startTransport() {
 
     Tone.Transport.bpm.value = state.bpm;
 
+    engine.resetTimingState();
+    eventScheduler.clear();
+    ensureTransportLoop();
+
     if (state.midi.clock.receiveEnabled) {
         if (!state.midi.clock.receiveInputId) {
             setClockWaiting(false);
@@ -289,31 +326,16 @@ function startTransport() {
             return;
         }
 
-        stopInternalLoop();
-        Tone.Transport.start();
         const attached = attachClockReceiver();
         setClockWaiting(attached);
         update((draft) => {
             draft.playing = false;
         });
+        Tone.Transport.stop();
         return;
     }
 
     detachClockReceiver();
-    stopInternalLoop();
-    engine.resetTimingState();
-    eventScheduler.clear();
-    loopId = Tone.Transport.scheduleRepeat((time) => {
-        const stepResult = runEngineStep(time);
-        if (state.midi.clock.sendEnabled) {
-            MidiClockManager.sendTick(
-                midi.getSelectedOutput(),
-                time,
-                Tone.Transport.bpm.value,
-                stepResult.pulseCount === 1
-            );
-        }
-    }, "16n");
     Tone.Transport.start();
     setPlaying(true);
 }

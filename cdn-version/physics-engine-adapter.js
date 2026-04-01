@@ -50,8 +50,8 @@ export class PhysicsEngineAdapter {
     }
 
     resetTimingState() {
-        this.engine.resetTimingPhases();
         this.engine.pulseCount = 0;
+        this.engine.resetTimingPhases();
     }
 
     resetSystem() {

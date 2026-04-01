@@ -39,6 +39,7 @@ class MidiClockReceiver {
         this.input.addListener("start", "all", () => {
             this.clockCount = 0;
             this.lastEighthAt = null;
+            this.bpmSamples = [];
             this.onStart();
         });
 

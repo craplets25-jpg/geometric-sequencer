@@ -1,0 +1,10 @@
+declare module 'event-map';
+declare module 'mixin-deep';
+declare module 'deep-extend';
+declare module 'object-path';
+declare module 'shortid';
+declare module 'events';
+declare module 'animitter';
+declare module 'event-map';
+declare module 'mixin-deep';
+declare module 'deep-extend';

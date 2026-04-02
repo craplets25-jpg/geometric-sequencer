@@ -1,0 +1,13 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"path": "../../../Github Repos 1/music-projects"
+		}
+	],
+	"settings": {
+		"powershell.cwd": "geometric-sequencer"
+	}
+}

@@ -53,13 +53,7 @@ export const state = {
     birthDecayRate: 0,
     lifetimeCapNum: 1,
     lifetimeCapDen: 2,
-    impactDynamics: {
-        freshnessWindow: 8,
-        dotHardness: 60,
-        hatAttackBias: 70,
-        dotsBodyBias: 70,
-        repeatDamping: 35
-    }
+    decayCurveShape: 0
 };
 
 const listeners = new Set();

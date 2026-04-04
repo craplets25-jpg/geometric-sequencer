@@ -30,6 +30,9 @@ This plan is now structured as a multi-milestone roadmap. Milestones 1–5 are i
 - [x] (2026-04-04 00:20Z) Implemented modular trigger/CV collision model in `physics.js` with `transientCV`, `bodyCV`, `hardnessCV`, and per-family velocity responses.
 - [x] (2026-04-04 00:30Z) Updated MIDI output to consume family-specific velocities (`context.velocities.<family>`) while keeping family sliders as final trim.
 - [x] (2026-04-04 00:40Z) Added compact Impact Dynamics UI controls (Freshness Window, Dot Hardness, Hat Attack Bias, Dots Body Bias, Repeat Damping) and wired state/engine updates.
+- [x] (2026-04-04 01:30Z) Began rescue simplification pass: removed overbuilt CV family model and reverted to one shared life-based collision-velocity path.
+- [x] (2026-04-04 01:35Z) Removed traveler merge/dedup block in `physics.js` while preserving existing traveler cap and slot reuse behavior.
+- [x] (2026-04-04 01:40Z) Replaced overbuilt dynamics UI with one new `Decay Curve Shape` control and kept canonical emitter decay/life control as the main decay/lifetime story.
 
 ## Surprises & Discoveries
 
@@ -54,11 +57,11 @@ Evidence: Internal mode now schedules `MidiClockManager.sendPulse(...)` on an `"
 Observation: Voice lifecycle tracking no longer requires browser timers when we keep note truth in Tone time and prune on scheduling operations.
 Evidence: `playFamilyNote` stores `endTime` in seconds, and `pruneActiveNotes` filters by Tone time with no `setTimeout()` cleanup path.
 
-Observation: Collision-to-MIDI velocity is currently not a full collision-intensity model; it is primarily traveler-life-based.
-Evidence: `PhysicsEngine.getTravelerBaseVelocity()` returns `traveler.life * traveler.life * 127`; events pass this as `baseVelocity`, and `MidiOutputManager.playFamilyNote()` only applies family velocity scaling before sending MIDI.
+Observation: Rescue simplification showed the previous modular CV layer was overbuilt for V1 and made behavior harder to explain.
+Evidence: Replaced `control`/`velocities` event payload fields and family-specific collision formulas with a single shared `baseVelocity` path derived from remaining traveler life.
 
-Observation: The new collision model can preserve the existing trigger topology (dot drives both hat+dots) while separating family-specific velocity responses.
-Evidence: Dot events now carry `velocities.hat` and `velocities.dots` derived from shared control CVs, and `midi-output.js` consumes them independently.
+Observation: Removing traveler merge keeps coincident travelers musically distinct and preserves their individual histories.
+Evidence: The post-tick merge block keyed by `x,y,dx,dy` was removed; traveler cap behavior still comes from fixed pool size plus oldest-slot reuse in `spawnTraveler()`.
 
 ## Decision Log
 
@@ -103,18 +106,22 @@ Evidence: Dot events now carry `velocities.hat` and `velocities.dots` derived fr
   Rationale: Expanding to richer collision-intensity modeling (impact type/rebound/vector-delta weighting) is possible but changes musical behavior; keeping mapping stable is safer while transport/clock refactors settle.
   Date/Author: 2026-04-03 / OpenAI
 
-- Decision: Supersede the prior preserve-only decision with a controlled modular trigger/CV refactor.
-  Rationale: User explicitly requested family-specific collision response modeling and accepted a focused dynamics architecture change.
+- Decision: Reverse the overbuilt modular-CV dynamics draft and adopt a one-path life-based collision velocity model for V1.
+  Rationale: Simpler musical meaning: collision velocity is shared, sampled from remaining traveler life, then trimmed per family only by existing sliders.
   Date/Author: 2026-04-04 / OpenAI
 
-- Decision: Implement a compact modular-style trigger/CV model with minimal UI controls instead of adding a large dynamics panel.
-  Rationale: This delivers family-specific expressivity immediately while keeping the patch focused and low-risk.
+- Decision: Add exactly one new dynamics control (`Decay Curve Shape`) acting only on life->velocity mapping at collision time.
+  Rationale: Meets expressivity requirement without introducing new expressive axes (hardness/freshness/attack-body splits).
+  Date/Author: 2026-04-04 / OpenAI
+
+- Decision: Remove traveler merging in the CDN engine.
+  Rationale: Coincident travelers should remain distinct entities; traveler cap/eviction is already bounded by pool size and oldest-slot reuse.
   Date/Author: 2026-04-04 / OpenAI
 ## Outcomes & Retrospective
 
 Milestone 1 is complete and validated, and Milestone 5 is now complete: the canvas path uses a Tone.Draw musical trigger plus on-demand dirty redraw requests, with no perpetual unconditional redraw loop. Scheduler duplication noise remains removed. Logic tests and build still pass.
 
-Milestones 2–4 are now implemented in this branch: external receive uses pulse-phase stepping, outgoing clock uses dedicated 24-PPQN pulse scheduling, and note lifecycle bookkeeping no longer depends on browser timers as musical truth. Collision velocity mapping has now moved from life-only behavior to a modular trigger/CV model with family-specific responses.
+Milestones 2–4 are now implemented in this branch: external receive uses pulse-phase stepping, outgoing clock uses dedicated 24-PPQN pulse scheduling, and note lifecycle bookkeeping no longer depends on browser timers as musical truth. The dynamics layer was then simplified in a rescue pass to one shared life-based collision-velocity path plus one decay-curve-shape control.
 
 The remaining architectural follow-up is hardening and validating these paths against more external hardware scenarios, but the prior BPM-follow and step-burst clock architecture has been removed from the CDN path.
 
@@ -202,7 +209,7 @@ MIDI note lifecycle bookkeeping now stores voice `endTime` in Tone seconds and p
 
 Canvas mode remains discrete and on-demand via Tone.Draw + dirty redraw requests.
 
-Collision velocity mapping review: velocity now uses control signals (`transientCV`, `bodyCV`, `hardnessCV`) plus family response curves, while keeping family sliders as final trim.
+Collision velocity mapping review: velocity is now one shared life-based path (`baseVelocity`) sampled at collision time and shaped only by the decay-curve control plus existing family trim sliders.
 
 ## Idempotence and Recovery
 

@@ -60,7 +60,7 @@ const ui = createUI(root, {
     onBirthDecayChange: handleBirthDecayChange,
     onLifetimeCapChange: handleLifetimeCapChange,
     onToggleCrossesLossless: handleToggleCrossesLossless,
-    onImpactDynamicsChange: handleImpactDynamicsChange,
+    onDecayCurveShapeChange: handleDecayCurveShapeChange,
     onToggleMono: handleToggleMono,
     onClear: handleClear,
     onFill: handleFill,
@@ -779,11 +779,11 @@ function handleToggleCrossesLossless() {
     render();
 }
 
-function handleImpactDynamicsChange(key, value) {
+function handleDecayCurveShapeChange(value) {
     update((draft) => {
-        draft.impactDynamics[key] = value;
+        draft.decayCurveShape = value;
     });
-    void engine.setImpactDynamics(state.impactDynamics);
+    void engine.setDecayCurveShape(state.decayCurveShape);
     render();
 }
 

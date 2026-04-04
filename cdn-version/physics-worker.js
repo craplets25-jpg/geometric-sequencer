@@ -53,7 +53,7 @@ function snapshot() {
         birthDecayRate: engine.birthDecayRate,
         lifetimeCapNum: engine.lifetimeCapNum,
         lifetimeCapDen: engine.lifetimeCapDen,
-        impactDynamics: { ...(engine.impactDynamics || {}) },
+        decayCurveShape: engine.decayCurveShape,
         gridVersion: engine.gridVersion,
         pulseCount: engine.pulseCount,
         grid: Array.from(engine.grid),
@@ -85,7 +85,7 @@ function syncFromState(nextState) {
     engine.setRegrowth(workerState.regrowthNum, workerState.regrowthDen);
     engine.setBirthDecayRate(workerState.birthDecayRate);
     engine.setLifetimeCap(workerState.lifetimeCapNum, workerState.lifetimeCapDen);
-    engine.setImpactDynamics(workerState.impactDynamics);
+    engine.setDecayCurveShape(workerState.decayCurveShape);
     workerState.emitters.forEach((emitter, index) => {
         engine.updateEmitter(index, emitter);
     });
@@ -147,8 +147,8 @@ function handleCall(message) {
                 case "setLifetimeCap":
                     engine.setLifetimeCap(payload.num, payload.den);
                     break;
-                case "setImpactDynamics":
-                    engine.setImpactDynamics(payload.config);
+                case "setDecayCurveShape":
+                    engine.setDecayCurveShape(payload.value);
                     break;
                 case "tick":
                     result = engine.tick(payload.time);

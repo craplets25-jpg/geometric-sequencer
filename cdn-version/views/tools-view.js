@@ -28,16 +28,8 @@ export class ToolsView extends BaseView {
             lifetimeCapDen: this.query("#val-lifetime-cap-den"),
             crossesLosslessValue: this.query("#val-crosses-lossless-state"),
             crossesLosslessButton: this.query("#btn-crosses-lossless"),
-            impactFreshnessWindowValue: this.query("#val-impact-freshness-window"),
-            impactFreshnessWindowSlider: this.query("#slider-impact-freshness-window"),
-            impactDotHardnessValue: this.query("#val-impact-dot-hardness"),
-            impactDotHardnessSlider: this.query("#slider-impact-dot-hardness"),
-            impactHatAttackBiasValue: this.query("#val-impact-hat-attack-bias"),
-            impactHatAttackBiasSlider: this.query("#slider-impact-hat-attack-bias"),
-            impactDotsBodyBiasValue: this.query("#val-impact-dots-body-bias"),
-            impactDotsBodyBiasSlider: this.query("#slider-impact-dots-body-bias"),
-            impactRepeatDampingValue: this.query("#val-impact-repeat-damping"),
-            impactRepeatDampingSlider: this.query("#slider-impact-repeat-damping"),
+            decayCurveShapeValue: this.query("#val-decay-curve-shape"),
+            decayCurveShapeSlider: this.query("#slider-decay-curve-shape"),
             monoValue: this.query("#val-mono-state"),
             monoButton: this.query("#btn-mono-toggle"),
             clearButton: this.query("#btn-clear"),
@@ -63,20 +55,8 @@ export class ToolsView extends BaseView {
         this.query("#lifetime-cap-den-inc").addEventListener("click", () => this.callbacks.onLifetimeCapChange("lifetimeCapDen", 1));
         this.query("#lifetime-cap-den-dec").addEventListener("click", () => this.callbacks.onLifetimeCapChange("lifetimeCapDen", -1));
         this.refs.crossesLosslessButton.addEventListener("click", () => this.callbacks.onToggleCrossesLossless());
-        this.refs.impactFreshnessWindowSlider.addEventListener("input", (event) => {
-            this.callbacks.onImpactDynamicsChange("freshnessWindow", readInt(event.target.value, 8));
-        });
-        this.refs.impactDotHardnessSlider.addEventListener("input", (event) => {
-            this.callbacks.onImpactDynamicsChange("dotHardness", readInt(event.target.value, 60));
-        });
-        this.refs.impactHatAttackBiasSlider.addEventListener("input", (event) => {
-            this.callbacks.onImpactDynamicsChange("hatAttackBias", readInt(event.target.value, 70));
-        });
-        this.refs.impactDotsBodyBiasSlider.addEventListener("input", (event) => {
-            this.callbacks.onImpactDynamicsChange("dotsBodyBias", readInt(event.target.value, 70));
-        });
-        this.refs.impactRepeatDampingSlider.addEventListener("input", (event) => {
-            this.callbacks.onImpactDynamicsChange("repeatDamping", readInt(event.target.value, 35));
+        this.refs.decayCurveShapeSlider.addEventListener("input", (event) => {
+            this.callbacks.onDecayCurveShapeChange(readInt(event.target.value, 0));
         });
         this.refs.monoButton.addEventListener("click", () => this.callbacks.onToggleMono());
         this.refs.clearButton.addEventListener("click", () => this.callbacks.onClear());
@@ -93,11 +73,7 @@ export class ToolsView extends BaseView {
             state.lifetimeCapNum !== prevState.lifetimeCapNum ||
             state.lifetimeCapDen !== prevState.lifetimeCapDen ||
             state.crossesLossless !== prevState.crossesLossless ||
-            state.impactDynamics.freshnessWindow !== prevState.impactDynamics.freshnessWindow ||
-            state.impactDynamics.dotHardness !== prevState.impactDynamics.dotHardness ||
-            state.impactDynamics.hatAttackBias !== prevState.impactDynamics.hatAttackBias ||
-            state.impactDynamics.dotsBodyBias !== prevState.impactDynamics.dotsBodyBias ||
-            state.impactDynamics.repeatDamping !== prevState.impactDynamics.repeatDamping ||
+            state.decayCurveShape !== prevState.decayCurveShape ||
             state.midi.monophonic !== prevState.midi.monophonic;
     }
 
@@ -127,16 +103,10 @@ export class ToolsView extends BaseView {
         this.refs.crossesLosslessValue.textContent = state.crossesLossless ? "ON" : "OFF";
         setToggleState(this.refs.crossesLosslessButton, state.crossesLossless, "LOSSLESS ON", "LOSSLESS OFF");
 
-        this.refs.impactFreshnessWindowValue.textContent = String(state.impactDynamics.freshnessWindow);
-        this.refs.impactFreshnessWindowSlider.value = String(state.impactDynamics.freshnessWindow);
-        this.refs.impactDotHardnessValue.textContent = `${state.impactDynamics.dotHardness}%`;
-        this.refs.impactDotHardnessSlider.value = String(state.impactDynamics.dotHardness);
-        this.refs.impactHatAttackBiasValue.textContent = `${state.impactDynamics.hatAttackBias}%`;
-        this.refs.impactHatAttackBiasSlider.value = String(state.impactDynamics.hatAttackBias);
-        this.refs.impactDotsBodyBiasValue.textContent = `${state.impactDynamics.dotsBodyBias}%`;
-        this.refs.impactDotsBodyBiasSlider.value = String(state.impactDynamics.dotsBodyBias);
-        this.refs.impactRepeatDampingValue.textContent = `${state.impactDynamics.repeatDamping}%`;
-        this.refs.impactRepeatDampingSlider.value = String(state.impactDynamics.repeatDamping);
+        this.refs.decayCurveShapeSlider.value = String(state.decayCurveShape);
+        this.refs.decayCurveShapeValue.textContent = state.decayCurveShape === 0
+            ? "Linear"
+            : `Curved ${state.decayCurveShape}%`;
 
         this.refs.monoValue.textContent = state.midi.monophonic ? "ON" : "OFF";
         setToggleState(this.refs.monoButton, state.midi.monophonic, "MONO ON", "MONO OFF");

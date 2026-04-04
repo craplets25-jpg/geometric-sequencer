@@ -1,4 +1,4 @@
-export const MIDI_FAMILIES = ["kick", "hat", "strings", "dots"];
+export const MIDI_FAMILIES = ["kick", "snare", "hat", "strings", "dots"];
 export const DIRECTION_ORDER = ["DR", "DL", "UR", "UL"];
 
 export function clamp(value, min, max) {

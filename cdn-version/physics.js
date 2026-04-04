@@ -503,12 +503,18 @@ export class PhysicsEngine {
                     this.markImpact(traveler, "dot", 5);
                     this.applyCollisionLoss(traveler);
                 } else if (cell === 2) {
+                    const collisionVelocity = this.getTravelerCollisionVelocity(traveler);
                     events.push({
                         type: "strings",
                         time,
                         dx: traveler.dx,
                         dy: traveler.dy,
-                        baseVelocity: this.getTravelerCollisionVelocity(traveler)
+                        baseVelocity: collisionVelocity
+                    });
+                    events.push({
+                        type: "snare",
+                        time,
+                        baseVelocity: collisionVelocity
                     });
 
                     if (!this.permanentCrosses) {

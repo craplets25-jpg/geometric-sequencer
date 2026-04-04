@@ -15,6 +15,7 @@ import { cloneState } from "./views/helpers.js";
 
 const FAMILY_LABELS = {
   kick: "Kick",
+  snare: "Snare",
   hat: "Hat",
   strings: "Strings",
   dots: "Dots"
@@ -213,6 +214,7 @@ function appMarkup() {
             <div class="module-section control-group compact-last">
               <div class="control-grid cols-2">
                 ${routingBlockMarkup("kick")}
+                ${routingBlockMarkup("snare")}
                 ${routingBlockMarkup("hat")}
                 ${routingBlockMarkup("strings")}
                 ${routingBlockMarkup("dots")}
@@ -261,6 +263,7 @@ function appMarkup() {
             <div class="module-section control-group compact-last">
               <div class="control-grid cols-1">
                 ${stepperMarkup("map-kick", "KICK NOTE", 36)}
+                ${stepperMarkup("map-snare", "SNARE NOTE", 38)}
                 ${stepperMarkup("map-hat", "HAT NOTE", 42)}
               </div>
             </div>
@@ -271,6 +274,7 @@ function appMarkup() {
           <h2>Dynamics</h2>
           <div class="module-stack">
             ${velocityFamilyMarkup("kick", 100, 1, 8, 4)}
+            ${velocityFamilyMarkup("snare", 95, 1, 16, 8)}
             ${velocityFamilyMarkup("hat", 70, 1, 16, 8)}
             ${velocityFamilyMarkup("strings", 90, 1, 16, 8)}
             ${velocityFamilyMarkup("dots", 90, 1, 16, 16)}
@@ -379,7 +383,7 @@ function appMarkup() {
             </div>
           </div>
           <div class="legend legend-spaced module-footer">
-            <span class="legend-key legend-key-accent">Right Click</span>: Toggle Barrier (Strings)<br>
+            <span class="legend-key legend-key-accent">Right Click</span>: No edit (crosses are built-in only)<br>
             <span class="legend-key legend-key-text">Left Click</span>: Toggle Dot (Hat + Dots)
           </div>
         </div>

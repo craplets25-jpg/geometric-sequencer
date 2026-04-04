@@ -816,9 +816,9 @@ function handleCanvasPrimary(event) {
 }
 
 function handleCanvasSecondary(event) {
-    void engine.clickGrid(event.clientX, event.clientY, "right", canvas);
-    requestCanvasRender();
-    render();
+    // Right-click cross editing intentionally disabled in rescue patch.
+    // Context-menu suppression is still handled in CanvasView.
+    void event;
 }
 
 function bindGlobalEvents() {

@@ -211,6 +211,9 @@ export class MidiOutputManager {
             case "kick":
                 this.playFamilyNote("kick", this.state.midi.noteMap.kick, context.baseVelocity, time);
                 break;
+            case "snare":
+                this.playFamilyNote("snare", this.state.midi.noteMap.snare, context.baseVelocity, time);
+                break;
             case "hat":
                 this.playFamilyNote("hat", this.state.midi.noteMap.hat, context.baseVelocity, time);
                 break;

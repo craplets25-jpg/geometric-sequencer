@@ -33,6 +33,9 @@ This plan is now structured as a multi-milestone roadmap. Milestones 1–5 are i
 - [x] (2026-04-04 01:30Z) Began rescue simplification pass: removed overbuilt CV family model and reverted to one shared life-based collision-velocity path.
 - [x] (2026-04-04 01:35Z) Removed traveler merge/dedup block in `physics.js` while preserving existing traveler cap and slot reuse behavior.
 - [x] (2026-04-04 01:40Z) Replaced overbuilt dynamics UI with one new `Decay Curve Shape` control and kept canonical emitter decay/life control as the main decay/lifetime story.
+- [x] (2026-04-04 02:10Z) Applied cross behavior decision: removed user-placed cross editing while preserving built-in cross pattern/reset behavior.
+- [x] (2026-04-04 02:20Z) Added snare family and layered cross-hit triggering (`strings` + `snare`) sharing the same collision-derived velocity path.
+- [x] (2026-04-04 02:30Z) Added drum note selection controls for kick/snare/hat and integrated snare into routing/dynamics family scaffolding.
 
 ## Surprises & Discoveries
 
@@ -62,6 +65,12 @@ Evidence: Replaced `control`/`velocities` event payload fields and family-specif
 
 Observation: Removing traveler merge keeps coincident travelers musically distinct and preserves their individual histories.
 Evidence: The post-tick merge block keyed by `x,y,dx,dy` was removed; traveler cap behavior still comes from fixed pool size plus oldest-slot reuse in `spawnTraveler()`.
+
+Observation: Cross layering (`strings` + `snare`) can be added without changing pitch resolution behavior for strings.
+Evidence: Cross-hit branch now emits both `strings` (direction-resolved pitch) and `snare` (fixed-note family), each using the same shared collision `baseVelocity`.
+
+Observation: Disabling user cross placement does not require removing right-click event suppression.
+Evidence: `CanvasView` still prevents the browser context menu; `main.js` now treats canvas secondary action as a no-op.
 
 ## Decision Log
 
@@ -117,13 +126,21 @@ Evidence: The post-tick merge block keyed by `x,y,dx,dy` was removed; traveler c
 - Decision: Remove traveler merging in the CDN engine.
   Rationale: Coincident travelers should remain distinct entities; traveler cap/eviction is already bounded by pool size and oldest-slot reuse.
   Date/Author: 2026-04-04 / OpenAI
+
+- Decision: Remove user-placed cross editing and keep crosses as built-in pattern-only cells.
+  Rationale: Matches the requested design boundary: crosses are structural pattern elements, not user-editable in this patch.
+  Date/Author: 2026-04-04 / OpenAI
+
+- Decision: Layer snare with strings on cross hits instead of replacing strings.
+  Rationale: Keeps existing pitched-strings behavior and adds deliberate drum reinforcement on the same trigger source.
+  Date/Author: 2026-04-04 / OpenAI
 ## Outcomes & Retrospective
 
 Milestone 1 is complete and validated, and Milestone 5 is now complete: the canvas path uses a Tone.Draw musical trigger plus on-demand dirty redraw requests, with no perpetual unconditional redraw loop. Scheduler duplication noise remains removed. Logic tests and build still pass.
 
 Milestones 2–4 are now implemented in this branch: external receive uses pulse-phase stepping, outgoing clock uses dedicated 24-PPQN pulse scheduling, and note lifecycle bookkeeping no longer depends on browser timers as musical truth. The dynamics layer was then simplified in a rescue pass to one shared life-based collision-velocity path plus one decay-curve-shape control.
 
-The remaining architectural follow-up is hardening and validating these paths against more external hardware scenarios, but the prior BPM-follow and step-burst clock architecture has been removed from the CDN path.
+The remaining architectural follow-up is hardening and validating these paths against more external hardware scenarios, but the prior BPM-follow and step-burst clock architecture has been removed from the CDN path. This pass also locks crosses to built-in pattern behavior and layers snare with strings on cross hits through the same shared velocity path.
 
 ## Context and Orientation
 
@@ -211,6 +228,8 @@ Canvas mode remains discrete and on-demand via Tone.Draw + dirty redraw requests
 
 Collision velocity mapping review: velocity is now one shared life-based path (`baseVelocity`) sampled at collision time and shaped only by the decay-curve control plus existing family trim sliders.
 
+Cross behavior review: user cross placement is disabled; built-in crosses remain and cross hits now emit both `strings` and `snare` events intentionally layered.
+
 ## Idempotence and Recovery
 
 These edits are source-only and idempotent under normal version-control workflow. Re-running tests is safe.
@@ -253,3 +272,5 @@ Revision (2026-04-03, later): implemented Milestones 2–4 in code by moving ext
 Revision (2026-04-03, velocity review): added an explicit collision-velocity audit note, confirmed current model is traveler-life-based, and preserved that mapping unchanged for safety.
 
 Revision (2026-04-04, modular dynamics): replaced life-only collision velocity mapping with a modular trigger/CV model and added compact Impact Dynamics controls to tune family-specific response behavior.
+
+Revision (2026-04-04, cross+snare layering): removed user cross editing, preserved built-in cross pattern/reset behavior, added snare family, and layered snare with pitched strings on cross hits.

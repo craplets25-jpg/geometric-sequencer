@@ -48,6 +48,7 @@ export class PhysicsWorkerProxy {
         this.birthDecayRate = state.birthDecayRate;
         this.lifetimeCapNum = state.lifetimeCapNum;
         this.lifetimeCapDen = state.lifetimeCapDen;
+        this.decayCurveShape = state.decayCurveShape ?? 0;
         this.gridVersion = 0;
         this.pulseCount = 0;
         this.grid = new Uint8Array(state.grid.cols * state.grid.rows);
@@ -92,6 +93,7 @@ export class PhysicsWorkerProxy {
         this.birthDecayRate = snapshot.birthDecayRate;
         this.lifetimeCapNum = snapshot.lifetimeCapNum;
         this.lifetimeCapDen = snapshot.lifetimeCapDen;
+        this.decayCurveShape = snapshot.decayCurveShape ?? 0;
         this.gridVersion = snapshot.gridVersion;
         this.pulseCount = snapshot.pulseCount;
         this.grid = Uint8Array.from(snapshot.grid);
@@ -140,6 +142,10 @@ export class PhysicsWorkerProxy {
 
     setLifetimeCap(num, den) {
         return this.call("setLifetimeCap", { num, den });
+    }
+
+    setDecayCurveShape(value) {
+        return this.call("setDecayCurveShape", { value });
     }
 
     tick(time) {

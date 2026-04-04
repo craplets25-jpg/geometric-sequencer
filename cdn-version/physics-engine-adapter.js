@@ -41,6 +41,10 @@ export class PhysicsEngineAdapter {
         this.engine.setLifetimeCap(num, den);
     }
 
+    setDecayCurveShape(value) {
+        this.engine.setDecayCurveShape(value);
+    }
+
     tick(time) {
         return this.engine.tick(time);
     }

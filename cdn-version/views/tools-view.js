@@ -28,6 +28,8 @@ export class ToolsView extends BaseView {
             lifetimeCapDen: this.query("#val-lifetime-cap-den"),
             crossesLosslessValue: this.query("#val-crosses-lossless-state"),
             crossesLosslessButton: this.query("#btn-crosses-lossless"),
+            decayCurveShapeValue: this.query("#val-decay-curve-shape"),
+            decayCurveShapeSlider: this.query("#slider-decay-curve-shape"),
             monoValue: this.query("#val-mono-state"),
             monoButton: this.query("#btn-mono-toggle"),
             clearButton: this.query("#btn-clear"),
@@ -53,6 +55,9 @@ export class ToolsView extends BaseView {
         this.query("#lifetime-cap-den-inc").addEventListener("click", () => this.callbacks.onLifetimeCapChange("lifetimeCapDen", 1));
         this.query("#lifetime-cap-den-dec").addEventListener("click", () => this.callbacks.onLifetimeCapChange("lifetimeCapDen", -1));
         this.refs.crossesLosslessButton.addEventListener("click", () => this.callbacks.onToggleCrossesLossless());
+        this.refs.decayCurveShapeSlider.addEventListener("input", (event) => {
+            this.callbacks.onDecayCurveShapeChange(readInt(event.target.value, 0));
+        });
         this.refs.monoButton.addEventListener("click", () => this.callbacks.onToggleMono());
         this.refs.clearButton.addEventListener("click", () => this.callbacks.onClear());
         this.refs.fillButton.addEventListener("click", () => this.callbacks.onFill());
@@ -68,6 +73,7 @@ export class ToolsView extends BaseView {
             state.lifetimeCapNum !== prevState.lifetimeCapNum ||
             state.lifetimeCapDen !== prevState.lifetimeCapDen ||
             state.crossesLossless !== prevState.crossesLossless ||
+            state.decayCurveShape !== prevState.decayCurveShape ||
             state.midi.monophonic !== prevState.midi.monophonic;
     }
 
@@ -96,6 +102,11 @@ export class ToolsView extends BaseView {
 
         this.refs.crossesLosslessValue.textContent = state.crossesLossless ? "ON" : "OFF";
         setToggleState(this.refs.crossesLosslessButton, state.crossesLossless, "LOSSLESS ON", "LOSSLESS OFF");
+
+        this.refs.decayCurveShapeSlider.value = String(state.decayCurveShape);
+        this.refs.decayCurveShapeValue.textContent = state.decayCurveShape === 0
+            ? "Linear"
+            : `Curved ${state.decayCurveShape}%`;
 
         this.refs.monoValue.textContent = state.midi.monophonic ? "ON" : "OFF";
         setToggleState(this.refs.monoButton, state.midi.monophonic, "MONO ON", "MONO OFF");

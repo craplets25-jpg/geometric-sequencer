@@ -1,7 +1,7 @@
 import { BaseView } from "./base-view.js";
 import { readInt } from "./helpers.js";
 
-const INSTRUMENTS = ["kick", "hat", "strings", "dots"];
+const INSTRUMENTS = ["kick", "snare", "hat", "strings", "dots"];
 
 export class VelocityView extends BaseView {
     constructor(root, callbacks) {

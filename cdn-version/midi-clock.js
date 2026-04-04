@@ -1,17 +1,13 @@
-import { toneTimeWithOffsetToWebMidiTime } from "./midi-time-bridge.js";
+import { toneTimeToWebMidiTime } from "./midi-time-bridge.js";
 
-function sendClockTick(output, time, bpm, isFirst) {
+function sendClockPulse(output, time, shouldSendStart = false) {
     if (!output) return;
 
-    const sixteenth = 60 / Math.max(1, bpm || Tone.Transport.bpm.value) / 4;
-
-    for (let i = 0; i < 6; i++) {
-        const when = toneTimeWithOffsetToWebMidiTime(time, (sixteenth / 6) * i);
-        if (i === 0 && isFirst) {
-            output.sendStart({ time: when });
-        }
-        output.sendClock({ time: when });
+    const when = toneTimeToWebMidiTime(time);
+    if (shouldSendStart) {
+        output.sendStart({ time: when });
     }
+    output.sendClock({ time: when });
 }
 
 function sendClockStop(output) {
@@ -51,9 +47,7 @@ class MidiClockReceiver {
         });
 
         this.input.addListener("clock", "all", (event) => {
-            if (this.clockCount % 6 === 0) {
-                this.onTick({ timestamp: event.timestamp, clockCount: this.clockCount });
-            }
+            this.onTick({ timestamp: event.timestamp, clockCount: this.clockCount });
 
             if (this.clockCount % 12 === 0) {
                 if (this.lastEighthAt !== null) {
@@ -90,7 +84,7 @@ class MidiClockReceiver {
 }
 
 export const MidiClockManager = {
-    sendTick: sendClockTick,
+    sendPulse: sendClockPulse,
     sendStop: sendClockStop,
     Receiver: MidiClockReceiver
 };

@@ -41,6 +41,10 @@ export class PhysicsEngineAdapter {
         this.engine.setLifetimeCap(num, den);
     }
 
+    setImpactDynamics(config) {
+        this.engine.setImpactDynamics(config);
+    }
+
     tick(time) {
         return this.engine.tick(time);
     }

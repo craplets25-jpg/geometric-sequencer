@@ -27,6 +27,9 @@ This plan is now structured as a multi-milestone roadmap. Milestones 1–5 are i
 - [x] (2026-04-03 01:20Z) Milestone 3 complete: replaced 16th-note burst clock sending with dedicated 24-PPQN pulse scheduling (`"8i"` transport interval) and explicit start/stop pulse semantics.
 - [x] (2026-04-03 01:30Z) Milestone 4 complete: removed `performance.now()`/`setTimeout()` note-lifecycle truth from `midi-output.js`; active voices now track Tone-time end boundaries.
 - [x] (2026-04-03 01:45Z) Reviewed collision-dynamics-to-MIDI velocity mapping; confirmed `baseVelocity` is derived from traveler life only and documented preservation decision for this patch.
+- [x] (2026-04-04 00:20Z) Implemented modular trigger/CV collision model in `physics.js` with `transientCV`, `bodyCV`, `hardnessCV`, and per-family velocity responses.
+- [x] (2026-04-04 00:30Z) Updated MIDI output to consume family-specific velocities (`context.velocities.<family>`) while keeping family sliders as final trim.
+- [x] (2026-04-04 00:40Z) Added compact Impact Dynamics UI controls (Freshness Window, Dot Hardness, Hat Attack Bias, Dots Body Bias, Repeat Damping) and wired state/engine updates.
 
 ## Surprises & Discoveries
 
@@ -53,6 +56,9 @@ Evidence: `playFamilyNote` stores `endTime` in seconds, and `pruneActiveNotes` f
 
 Observation: Collision-to-MIDI velocity is currently not a full collision-intensity model; it is primarily traveler-life-based.
 Evidence: `PhysicsEngine.getTravelerBaseVelocity()` returns `traveler.life * traveler.life * 127`; events pass this as `baseVelocity`, and `MidiOutputManager.playFamilyNote()` only applies family velocity scaling before sending MIDI.
+
+Observation: The new collision model can preserve the existing trigger topology (dot drives both hat+dots) while separating family-specific velocity responses.
+Evidence: Dot events now carry `velocities.hat` and `velocities.dots` derived from shared control CVs, and `midi-output.js` consumes them independently.
 
 ## Decision Log
 
@@ -96,11 +102,19 @@ Evidence: `PhysicsEngine.getTravelerBaseVelocity()` returns `traveler.life * tra
 - Decision: Preserve the current traveler-life-based collision velocity mapping in this patch and document it explicitly.
   Rationale: Expanding to richer collision-intensity modeling (impact type/rebound/vector-delta weighting) is possible but changes musical behavior; keeping mapping stable is safer while transport/clock refactors settle.
   Date/Author: 2026-04-03 / OpenAI
+
+- Decision: Supersede the prior preserve-only decision with a controlled modular trigger/CV refactor.
+  Rationale: User explicitly requested family-specific collision response modeling and accepted a focused dynamics architecture change.
+  Date/Author: 2026-04-04 / OpenAI
+
+- Decision: Implement a compact modular-style trigger/CV model with minimal UI controls instead of adding a large dynamics panel.
+  Rationale: This delivers family-specific expressivity immediately while keeping the patch focused and low-risk.
+  Date/Author: 2026-04-04 / OpenAI
 ## Outcomes & Retrospective
 
 Milestone 1 is complete and validated, and Milestone 5 is now complete: the canvas path uses a Tone.Draw musical trigger plus on-demand dirty redraw requests, with no perpetual unconditional redraw loop. Scheduler duplication noise remains removed. Logic tests and build still pass.
 
-Milestones 2–4 are now implemented in this branch: external receive uses pulse-phase stepping, outgoing clock uses dedicated 24-PPQN pulse scheduling, and note lifecycle bookkeeping no longer depends on browser timers as musical truth. Collision velocity mapping remains explicitly traveler-life-based in this patch.
+Milestones 2–4 are now implemented in this branch: external receive uses pulse-phase stepping, outgoing clock uses dedicated 24-PPQN pulse scheduling, and note lifecycle bookkeeping no longer depends on browser timers as musical truth. Collision velocity mapping has now moved from life-only behavior to a modular trigger/CV model with family-specific responses.
 
 The remaining architectural follow-up is hardening and validating these paths against more external hardware scenarios, but the prior BPM-follow and step-burst clock architecture has been removed from the CDN path.
 
@@ -188,7 +202,7 @@ MIDI note lifecycle bookkeeping now stores voice `endTime` in Tone seconds and p
 
 Canvas mode remains discrete and on-demand via Tone.Draw + dirty redraw requests.
 
-Collision velocity mapping review: velocity currently reflects traveler life and family-level velocity scaling, not a richer collision-intensity model (impact type/rebound strength/vector delta).
+Collision velocity mapping review: velocity now uses control signals (`transientCV`, `bodyCV`, `hardnessCV`) plus family response curves, while keeping family sliders as final trim.
 
 ## Idempotence and Recovery
 
@@ -230,3 +244,5 @@ Revision (2026-04-03): updated the canvas milestone to an implemented discrete m
 Revision (2026-04-03, later): implemented Milestones 2–4 in code by moving external mode to pulse-phase authority, adding dedicated internal 24-PPQN outgoing pulse scheduling, and removing browser-timer note lifecycle truth in MIDI output.
 
 Revision (2026-04-03, velocity review): added an explicit collision-velocity audit note, confirmed current model is traveler-life-based, and preserved that mapping unchanged for safety.
+
+Revision (2026-04-04, modular dynamics): replaced life-only collision velocity mapping with a modular trigger/CV model and added compact Impact Dynamics controls to tune family-specific response behavior.

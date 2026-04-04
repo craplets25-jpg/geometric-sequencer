@@ -4,6 +4,13 @@ function clamp(value, min, max) {
 
 const STEPS_PER_BAR = 16;
 const MIN_TRAVELER_LIFE = 0.001;
+const DEFAULT_IMPACT_DYNAMICS = {
+    freshnessWindow: 8,
+    dotHardness: 60,
+    hatAttackBias: 70,
+    dotsBodyBias: 70,
+    repeatDamping: 35
+};
 
 function gcd(a, b) {
     let left = Math.abs(a);
@@ -88,6 +95,7 @@ export class PhysicsEngine {
         this.birthDecayRate = state.birthDecayRate;
         this.lifetimeCapNum = state.lifetimeCapNum;
         this.lifetimeCapDen = state.lifetimeCapDen;
+        this.impactDynamics = { ...DEFAULT_IMPACT_DYNAMICS, ...(state.impactDynamics || {}) };
         this.gridVersion = 0;
         this.travelers = Array(150).fill(null).map(() => new Traveler());
         this.pulseCount = 0;
@@ -113,6 +121,7 @@ export class PhysicsEngine {
         this.regrowthNum = this.state.regrowthNum;
         this.regrowthDen = this.state.regrowthDen;
         this.birthDecayRate = this.state.birthDecayRate;
+        this.impactDynamics = { ...DEFAULT_IMPACT_DYNAMICS, ...(this.state.impactDynamics || {}) };
         if (this.lifetimeCapNum !== this.state.lifetimeCapNum || this.lifetimeCapDen !== this.state.lifetimeCapDen) {
             this.lifetimeCapNum = this.state.lifetimeCapNum;
             this.lifetimeCapDen = this.state.lifetimeCapDen;
@@ -185,6 +194,12 @@ export class PhysicsEngine {
         this.state.lifetimeCapNum = num;
         this.state.lifetimeCapDen = den;
         this.refreshLifetimeCap();
+    }
+
+    setImpactDynamics(config) {
+        const next = { ...DEFAULT_IMPACT_DYNAMICS, ...(config || {}) };
+        this.impactDynamics = next;
+        this.state.impactDynamics = { ...next };
     }
 
     getEmitter(index) {
@@ -357,6 +372,58 @@ export class PhysicsEngine {
         return traveler.life * traveler.life * 127;
     }
 
+    normalizeSlider(value) {
+        return clamp((Number(value) || 0) / 100, 0, 1);
+    }
+
+    toMidiVelocity(value) {
+        return clamp(Math.round(clamp(value, 0, 1) * 127), 1, 127);
+    }
+
+    buildCollisionControl(traveler, collisionType, wallType = null) {
+        const lifeNorm = clamp(traveler.life || 0, 0, 1);
+        const freshnessWindow = Math.max(1, Number(this.impactDynamics.freshnessWindow) || 8);
+        const freshness = clamp(1 - ((traveler.pulseAge || 0) / freshnessWindow), 0, 1);
+        const repeatDamping = this.normalizeSlider(this.impactDynamics.repeatDamping);
+        const dampingFactor = traveler.hasDampingStarted ? (1 - repeatDamping) : 1;
+
+        let baseHardness = 0.8;
+        if (collisionType === "dot") {
+            baseHardness = this.normalizeSlider(this.impactDynamics.dotHardness);
+        } else if (collisionType === "kick") {
+            baseHardness = wallType === "short" ? 0.95 : 0.85;
+        } else if (collisionType === "strings") {
+            baseHardness = 0.75;
+        }
+
+        const hardnessCV = clamp(baseHardness * dampingFactor, 0, 1);
+        const transientCV = clamp((0.45 * freshness + 0.35 * hardnessCV + 0.2 * lifeNorm) * dampingFactor, 0, 1);
+        const bodyCV = clamp((0.65 * lifeNorm + 0.2 * (1 - freshness) + 0.15 * (1 - hardnessCV)) * (0.7 + (0.3 * dampingFactor)), 0, 1);
+
+        return { transientCV, bodyCV, hardnessCV };
+    }
+
+    buildCollisionVelocities(control) {
+        const hatAttackBias = this.normalizeSlider(this.impactDynamics.hatAttackBias);
+        const dotsBodyBias = this.normalizeSlider(this.impactDynamics.dotsBodyBias);
+
+        const hat = this.toMidiVelocity((hatAttackBias * control.transientCV) + ((1 - hatAttackBias) * control.bodyCV));
+        const dots = this.toMidiVelocity((dotsBodyBias * control.bodyCV) + ((1 - dotsBodyBias) * control.transientCV));
+        const kick = this.toMidiVelocity((0.55 * control.transientCV) + (0.45 * control.bodyCV));
+        const strings = this.toMidiVelocity((0.65 * control.bodyCV) + (0.35 * control.hardnessCV));
+
+        return { hat, dots, kick, strings };
+    }
+
+    collisionPayload(traveler, collisionType, wallType = null) {
+        const control = this.buildCollisionControl(traveler, collisionType, wallType);
+        return {
+            baseVelocity: this.getTravelerBaseVelocity(traveler),
+            control,
+            velocities: this.buildCollisionVelocities(control)
+        };
+    }
+
     markImpact(traveler, type, age) {
         traveler.impactAge = age;
         traveler.impactType = type;
@@ -441,11 +508,12 @@ export class PhysicsEngine {
                 traveler.dx *= -1;
                 nextX = traveler.x + traveler.dx;
                 this.markImpact(traveler, "kick", 6);
+                const payload = this.collisionPayload(traveler, "kick", "short");
                 events.push({
                     type: "kick",
                     time,
-                    baseVelocity: this.getTravelerBaseVelocity(traveler),
-                    wallType: "short"
+                    wallType: "short",
+                    ...payload
                 });
             }
 
@@ -453,11 +521,12 @@ export class PhysicsEngine {
                 traveler.dy *= -1;
                 nextY = traveler.y + traveler.dy;
                 this.markImpact(traveler, "kick", 6);
+                const payload = this.collisionPayload(traveler, "kick", "long");
                 events.push({
                     type: "kick",
                     time,
-                    baseVelocity: this.getTravelerBaseVelocity(traveler),
-                    wallType: "long"
+                    wallType: "long",
+                    ...payload
                 });
             }
 
@@ -488,7 +557,7 @@ export class PhysicsEngine {
                         dx: traveler.dx,
                         dy: traveler.dy,
                         isMuted,
-                        baseVelocity: this.getTravelerBaseVelocity(traveler)
+                        ...this.collisionPayload(traveler, "dot")
                     });
 
                     this.setCell(traveler.x, traveler.y, 0);
@@ -501,7 +570,7 @@ export class PhysicsEngine {
                         time,
                         dx: traveler.dx,
                         dy: traveler.dy,
-                        baseVelocity: this.getTravelerBaseVelocity(traveler)
+                        ...this.collisionPayload(traveler, "strings")
                     });
 
                     if (!this.permanentCrosses) {
@@ -563,6 +632,17 @@ export class PhysicsEngine {
                 });
                 if (existing) {
                     existing.baseVelocity = Math.max(existing.baseVelocity, event.baseVelocity);
+                    if (existing.control && event.control) {
+                        existing.control.transientCV = Math.max(existing.control.transientCV, event.control.transientCV);
+                        existing.control.bodyCV = Math.max(existing.control.bodyCV, event.control.bodyCV);
+                        existing.control.hardnessCV = Math.max(existing.control.hardnessCV, event.control.hardnessCV);
+                    }
+                    if (existing.velocities && event.velocities) {
+                        existing.velocities.hat = Math.max(existing.velocities.hat || 1, event.velocities.hat || 1);
+                        existing.velocities.dots = Math.max(existing.velocities.dots || 1, event.velocities.dots || 1);
+                        existing.velocities.kick = Math.max(existing.velocities.kick || 1, event.velocities.kick || 1);
+                        existing.velocities.strings = Math.max(existing.velocities.strings || 1, event.velocities.strings || 1);
+                    }
                 }
             }
         });

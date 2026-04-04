@@ -52,7 +52,14 @@ export const state = {
     regrowthDen: 4,
     birthDecayRate: 0,
     lifetimeCapNum: 1,
-    lifetimeCapDen: 2
+    lifetimeCapDen: 2,
+    impactDynamics: {
+        freshnessWindow: 8,
+        dotHardness: 60,
+        hatAttackBias: 70,
+        dotsBodyBias: 70,
+        repeatDamping: 35
+    }
 };
 
 const listeners = new Set();

@@ -209,18 +209,43 @@ export class MidiOutputManager {
 
         switch (type) {
             case "kick":
-                this.playFamilyNote("kick", this.state.midi.noteMap.kick, context.baseVelocity, time);
+                this.playFamilyNote(
+                    "kick",
+                    this.state.midi.noteMap.kick,
+                    context?.velocities?.kick ?? context.baseVelocity,
+                    time
+                );
                 break;
             case "hat":
-                this.playFamilyNote("hat", this.state.midi.noteMap.hat, context.baseVelocity, time);
+                this.playFamilyNote(
+                    "hat",
+                    this.state.midi.noteMap.hat,
+                    context?.velocities?.hat ?? context.baseVelocity,
+                    time
+                );
                 break;
             case "strings":
-                this.playFamilyNote("strings", this.resolveStringNote(context), context.baseVelocity, time);
+                this.playFamilyNote(
+                    "strings",
+                    this.resolveStringNote(context),
+                    context?.velocities?.strings ?? context.baseVelocity,
+                    time
+                );
                 break;
             case "dot":
                 if (context.isMuted) return;
-                this.playFamilyNote("hat", this.state.midi.noteMap.hat, context.baseVelocity, time);
-                this.playFamilyNote("dots", this.resolveDotNote(context), context.baseVelocity, time);
+                this.playFamilyNote(
+                    "hat",
+                    this.state.midi.noteMap.hat,
+                    context?.velocities?.hat ?? context.baseVelocity,
+                    time
+                );
+                this.playFamilyNote(
+                    "dots",
+                    this.resolveDotNote(context),
+                    context?.velocities?.dots ?? context.baseVelocity,
+                    time
+                );
                 break;
         }
     }

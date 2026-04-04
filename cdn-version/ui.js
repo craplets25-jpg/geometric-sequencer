@@ -358,6 +358,37 @@ function appMarkup() {
             </div>
             <div class="module-section control-group compact-last">
               <div class="module-section-header">
+                <span class="module-section-title">Impact Dynamics</span>
+              </div>
+              <div class="module-section-copy">Modular-style trigger/CV controls for collision accent shaping.</div>
+              <div class="module-section-header">
+                <span class="module-section-title">Freshness Window</span>
+                <span id="val-impact-freshness-window">8</span>
+              </div>
+              <input type="range" id="slider-impact-freshness-window" min="1" max="32" value="8">
+              <div class="module-section-header">
+                <span class="module-section-title">Dot Hardness</span>
+                <span id="val-impact-dot-hardness">60%</span>
+              </div>
+              <input type="range" id="slider-impact-dot-hardness" min="0" max="100" value="60">
+              <div class="module-section-header">
+                <span class="module-section-title">Hat Attack Bias</span>
+                <span id="val-impact-hat-attack-bias">70%</span>
+              </div>
+              <input type="range" id="slider-impact-hat-attack-bias" min="0" max="100" value="70">
+              <div class="module-section-header">
+                <span class="module-section-title">Dots Body Bias</span>
+                <span id="val-impact-dots-body-bias">70%</span>
+              </div>
+              <input type="range" id="slider-impact-dots-body-bias" min="0" max="100" value="70">
+              <div class="module-section-header">
+                <span class="module-section-title">Repeat Damping</span>
+                <span id="val-impact-repeat-damping">35%</span>
+              </div>
+              <input type="range" id="slider-impact-repeat-damping" min="0" max="100" value="35">
+            </div>
+            <div class="module-section control-group compact-last">
+              <div class="module-section-header">
                 <span class="module-section-title">Mono Test</span>
                 <span id="val-mono-state">OFF</span>
               </div>

@@ -60,6 +60,7 @@ const ui = createUI(root, {
     onBirthDecayChange: handleBirthDecayChange,
     onLifetimeCapChange: handleLifetimeCapChange,
     onToggleCrossesLossless: handleToggleCrossesLossless,
+    onImpactDynamicsChange: handleImpactDynamicsChange,
     onToggleMono: handleToggleMono,
     onClear: handleClear,
     onFill: handleFill,
@@ -775,6 +776,14 @@ function handleToggleCrossesLossless() {
     });
     void engine.setCrossesLossless(state.crossesLossless);
     requestCanvasRender();
+    render();
+}
+
+function handleImpactDynamicsChange(key, value) {
+    update((draft) => {
+        draft.impactDynamics[key] = value;
+    });
+    void engine.setImpactDynamics(state.impactDynamics);
     render();
 }
 

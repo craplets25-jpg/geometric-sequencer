@@ -271,6 +271,8 @@ export class MidiOutputManager {
         const limit = Math.max(1, Number(this.state.midi.polyphony?.[family] ?? 1));
         const velocitySetting = this.state.midi.velocities?.[family] ?? 90;
 
+        // baseVelocity currently comes from PhysicsEngine traveler-life mapping.
+        // This stage only applies per-family gain/ceiling from UI settings.
         const scaledVelocity = clamp(
             Math.round((baseVelocity || 100) * ((velocitySetting || 100) / 127)),
             1,

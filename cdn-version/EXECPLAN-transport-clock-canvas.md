@@ -26,6 +26,7 @@ This plan is now structured as a multi-milestone roadmap. Milestones 1–5 are i
 - [x] (2026-04-03 01:10Z) Milestone 2 complete: external MIDI clock mode now steps the engine from incoming pulses (every 6 MIDI clocks) and no longer retunes `Tone.Transport.bpm` as timing authority.
 - [x] (2026-04-03 01:20Z) Milestone 3 complete: replaced 16th-note burst clock sending with dedicated 24-PPQN pulse scheduling (`"8i"` transport interval) and explicit start/stop pulse semantics.
 - [x] (2026-04-03 01:30Z) Milestone 4 complete: removed `performance.now()`/`setTimeout()` note-lifecycle truth from `midi-output.js`; active voices now track Tone-time end boundaries.
+- [x] (2026-04-03 01:45Z) Reviewed collision-dynamics-to-MIDI velocity mapping; confirmed `baseVelocity` is derived from traveler life only and documented preservation decision for this patch.
 
 ## Surprises & Discoveries
 
@@ -49,6 +50,9 @@ Evidence: Internal mode now schedules `MidiClockManager.sendPulse(...)` on an `"
 
 Observation: Voice lifecycle tracking no longer requires browser timers when we keep note truth in Tone time and prune on scheduling operations.
 Evidence: `playFamilyNote` stores `endTime` in seconds, and `pruneActiveNotes` filters by Tone time with no `setTimeout()` cleanup path.
+
+Observation: Collision-to-MIDI velocity is currently not a full collision-intensity model; it is primarily traveler-life-based.
+Evidence: `PhysicsEngine.getTravelerBaseVelocity()` returns `traveler.life * traveler.life * 127`; events pass this as `baseVelocity`, and `MidiOutputManager.playFamilyNote()` only applies family velocity scaling before sending MIDI.
 
 ## Decision Log
 
@@ -88,11 +92,15 @@ Evidence: `playFamilyNote` stores `endTime` in seconds, and `pruneActiveNotes` f
 - Decision: Remove browser timer note-lifecycle truth in `midi-output.js` and track active voice end boundaries in Tone time.
   Rationale: Eliminates mixed timing domains for voice bookkeeping and keeps note lifecycle aligned with the same scheduling clock.
   Date/Author: 2026-04-03 / OpenAI
+
+- Decision: Preserve the current traveler-life-based collision velocity mapping in this patch and document it explicitly.
+  Rationale: Expanding to richer collision-intensity modeling (impact type/rebound/vector-delta weighting) is possible but changes musical behavior; keeping mapping stable is safer while transport/clock refactors settle.
+  Date/Author: 2026-04-03 / OpenAI
 ## Outcomes & Retrospective
 
 Milestone 1 is complete and validated, and Milestone 5 is now complete: the canvas path uses a Tone.Draw musical trigger plus on-demand dirty redraw requests, with no perpetual unconditional redraw loop. Scheduler duplication noise remains removed. Logic tests and build still pass.
 
-Milestones 2–4 are now implemented in this branch: external receive uses pulse-phase stepping, outgoing clock uses dedicated 24-PPQN pulse scheduling, and note lifecycle bookkeeping no longer depends on browser timers as musical truth.
+Milestones 2–4 are now implemented in this branch: external receive uses pulse-phase stepping, outgoing clock uses dedicated 24-PPQN pulse scheduling, and note lifecycle bookkeeping no longer depends on browser timers as musical truth. Collision velocity mapping remains explicitly traveler-life-based in this patch.
 
 The remaining architectural follow-up is hardening and validating these paths against more external hardware scenarios, but the prior BPM-follow and step-burst clock architecture has been removed from the CDN path.
 
@@ -180,6 +188,8 @@ MIDI note lifecycle bookkeeping now stores voice `endTime` in Tone seconds and p
 
 Canvas mode remains discrete and on-demand via Tone.Draw + dirty redraw requests.
 
+Collision velocity mapping review: velocity currently reflects traveler life and family-level velocity scaling, not a richer collision-intensity model (impact type/rebound strength/vector delta).
+
 ## Idempotence and Recovery
 
 These edits are source-only and idempotent under normal version-control workflow. Re-running tests is safe.
@@ -218,3 +228,5 @@ This plan was revised after review feedback to explicitly restore the larger tra
 Revision (2026-04-03): updated the canvas milestone to an implemented discrete model using Tone.Draw-triggered musical redraw requests plus one-shot coalesced dirty redraws for non-musical changes; removed the perpetual unconditional redraw loop from `cdn-version/main.js` and logged validation commands.
 
 Revision (2026-04-03, later): implemented Milestones 2–4 in code by moving external mode to pulse-phase authority, adding dedicated internal 24-PPQN outgoing pulse scheduling, and removing browser-timer note lifecycle truth in MIDI output.
+
+Revision (2026-04-03, velocity review): added an explicit collision-velocity audit note, confirmed current model is traveler-life-based, and preserved that mapping unchanged for safety.

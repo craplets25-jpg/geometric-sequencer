@@ -351,6 +351,9 @@ export class PhysicsEngine {
     }
 
     getTravelerBaseVelocity(traveler) {
+        // Current velocity model: traveler-life-only mapping.
+        // Collision type, rebound angle, and vector delta are not yet part of
+        // velocity intensity; they are represented only by event type/context.
         return traveler.life * traveler.life * 127;
     }
 

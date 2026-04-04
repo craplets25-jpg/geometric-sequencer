@@ -13,6 +13,7 @@ let clockSendLoopId = null;
 let clockSendNeedsStart = false;
 let clockReceiver = null;
 let initializationPromise = null;
+let webMidiToToneOffsetSeconds = null;
 
 const engine = new PhysicsEngineAdapter(state);
 const eventScheduler = new EventScheduler();
@@ -213,6 +214,21 @@ function ensureClockSendLoop() {
     }, "8i");
 }
 
+function calibrateWebMidiToTone() {
+    // Compute a stable offset between WebMidi timestamps (performance.now() in ms)
+    // and Tone.js AudioContext time (seconds). Both clocks are monotonic but have
+    // different epochs; this offset bridges them so incoming clock pulse timestamps
+    // can be mapped directly to Tone schedule times.
+    webMidiToToneOffsetSeconds = Tone.immediate() - performance.now() / 1000;
+}
+
+function webMidiTimestampToToneTime(timestampMs) {
+    if (webMidiToToneOffsetSeconds === null) {
+        calibrateWebMidiToTone();
+    }
+    return webMidiToToneOffsetSeconds + timestampMs / 1000;
+}
+
 function runExternalClockTick(clockTick) {
     if (!state.playing) {
         return;
@@ -222,7 +238,8 @@ function runExternalClockTick(clockTick) {
         return;
     }
 
-    const stepTime = Tone.immediate() + 0.01;
+    const derivedTime = webMidiTimestampToToneTime(clockTick.timestamp);
+    const stepTime = Math.max(Tone.immediate(), derivedTime);
     runEngineStep(stepTime);
 }
 
@@ -306,6 +323,7 @@ function attachClockReceiver() {
                 runExternalClockTick(clockTick);
             },
             () => {
+                calibrateWebMidiToTone();
                 engine.resetTimingState();
                 eventScheduler.clear();
                 update((draft) => {
@@ -601,7 +619,9 @@ function handleToggleClockReceive() {
         detachClockReceiver();
         setClockWaiting(false);
         if (state.playing) {
+            ensureTransportLoop();
             ensureClockSendLoop();
+            Tone.Transport.start();
         }
     }
 

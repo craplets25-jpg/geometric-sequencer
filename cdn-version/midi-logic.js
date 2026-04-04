@@ -38,12 +38,23 @@ export function resolveFamilyOutputId(defaultOutputId, outputOverrides, family, 
     return null;
 }
 
-export function pruneExpiredVoices(activeVoices, nowTime) {
+function resolveVoiceEndTimeSeconds(voice) {
+    if (voice?.endTime != null) {
+        return voice.endTime;
+    }
+    if (voice?.endTimeMs != null) {
+        return voice.endTimeMs / 1000;
+    }
+    // No end time recorded; treat as indefinitely active.
+    return Infinity;
+}
+
+export function pruneExpiredVoices(activeVoices, nowTimeSeconds) {
+    if (!Number.isFinite(nowTimeSeconds)) {
+        throw new TypeError("pruneExpiredVoices requires nowTimeSeconds to be a finite Tone time in seconds");
+    }
     return (activeVoices || []).filter((voice) => {
-        if (voice.endTime != null) {
-            return voice.endTime > nowTime;
-        }
-        return (voice.endTimeMs || 0) > nowTime;
+        return resolveVoiceEndTimeSeconds(voice) > nowTimeSeconds;
     });
 }
 

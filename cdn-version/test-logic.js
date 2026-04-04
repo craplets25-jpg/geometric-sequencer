@@ -46,7 +46,7 @@ const expiredAndActive = [
     { sequence: 1, endTimeMs: 500 },
     { sequence: 2, endTimeMs: 800 }
 ];
-const active = pruneExpiredVoices(expiredAndActive, 450);
+const active = pruneExpiredVoices(expiredAndActive, 0.45);
 assert.deepEqual(active.map((voice) => voice.sequence), [1, 2]);
 assert.equal(pickOldestVoice(active, 2).sequence, 1);
 assert.equal(pickOldestVoice(active, 3), null);

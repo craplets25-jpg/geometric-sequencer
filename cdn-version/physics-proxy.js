@@ -42,7 +42,6 @@ export class PhysicsWorkerProxy {
         this.offsetH = state.grid.offH;
         this.muteGap = state.muteGap;
         this.permanentCrosses = state.permanentCrosses;
-        this.crossesLossless = state.crossesLossless;
         this.regrowthNum = state.regrowthNum;
         this.regrowthDen = state.regrowthDen;
         this.birthDecayRate = state.birthDecayRate;
@@ -86,7 +85,6 @@ export class PhysicsWorkerProxy {
         this.offsetH = snapshot.offsetH;
         this.muteGap = snapshot.muteGap;
         this.permanentCrosses = snapshot.permanentCrosses;
-        this.crossesLossless = snapshot.crossesLossless;
         this.regrowthNum = snapshot.regrowthNum;
         this.regrowthDen = snapshot.regrowthDen;
         this.birthDecayRate = snapshot.birthDecayRate;
@@ -124,10 +122,6 @@ export class PhysicsWorkerProxy {
 
     setPermanentCrosses(value) {
         return this.call("setPermanentCrosses", { value });
-    }
-
-    setCrossesLossless(value) {
-        return this.call("setCrossesLossless", { value });
     }
 
     setRegrowth(num, den) {

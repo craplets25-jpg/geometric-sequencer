@@ -25,10 +25,6 @@ export class PhysicsEngineAdapter {
         this.engine.setPermanentCrosses(value);
     }
 
-    setCrossesLossless(value) {
-        this.engine.setCrossesLossless(value);
-    }
-
     setRegrowth(num, den) {
         this.engine.setRegrowth(num, den);
     }
@@ -96,10 +92,6 @@ export class PhysicsEngineAdapter {
 
     get permanentCrosses() {
         return this.engine.permanentCrosses;
-    }
-
-    get crossesLossless() {
-        return this.engine.crossesLossless;
     }
 
     get regrowthNum() {

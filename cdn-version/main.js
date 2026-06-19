@@ -55,7 +55,6 @@ const ui = createUI(root, {
     onToggleRegrowth: handleToggleRegrowth,
     onBirthDecayChange: handleBirthDecayChange,
     onLifetimeCapChange: handleLifetimeCapChange,
-    onToggleCrossesLossless: handleToggleCrossesLossless,
     onToggleMono: handleToggleMono,
     onClear: handleClear,
     onFill: handleFill,
@@ -676,14 +675,6 @@ function handleLifetimeCapChange(key, delta) {
         draft[key] = clamp(draft[key] + delta, 1, 16);
     });
     void engine.setLifetimeCap(state.lifetimeCapNum, state.lifetimeCapDen);
-    render();
-}
-
-function handleToggleCrossesLossless() {
-    update((draft) => {
-        draft.crossesLossless = !draft.crossesLossless;
-    });
-    void engine.setCrossesLossless(state.crossesLossless);
     render();
 }
 

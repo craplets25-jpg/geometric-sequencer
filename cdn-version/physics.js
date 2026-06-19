@@ -82,7 +82,6 @@ export class PhysicsEngine {
         this.offsetH = state.grid.offH;
         this.muteGap = state.muteGap;
         this.permanentCrosses = state.permanentCrosses;
-        this.crossesLossless = state.crossesLossless;
         this.regrowthNum = state.regrowthNum;
         this.regrowthDen = state.regrowthDen;
         this.birthDecayRate = state.birthDecayRate;
@@ -109,7 +108,6 @@ export class PhysicsEngine {
     syncGlobalsFromState() {
         this.muteGap = this.state.muteGap;
         this.permanentCrosses = this.state.permanentCrosses;
-        this.crossesLossless = this.state.crossesLossless;
         this.regrowthNum = this.state.regrowthNum;
         this.regrowthDen = this.state.regrowthDen;
         this.birthDecayRate = this.state.birthDecayRate;
@@ -159,11 +157,6 @@ export class PhysicsEngine {
     setPermanentCrosses(value) {
         this.permanentCrosses = value;
         this.state.permanentCrosses = value;
-    }
-
-    setCrossesLossless(value) {
-        this.crossesLossless = value;
-        this.state.crossesLossless = value;
     }
 
     setRegrowth(num, den) {
@@ -506,9 +499,7 @@ export class PhysicsEngine {
                         didMutateGrid = true;
                     }
                     this.markImpact(traveler, "strings", 7);
-                    if (!this.crossesLossless) {
-                        this.applyCollisionLoss(traveler);
-                    }
+                    this.applyCollisionLoss(traveler);
                 }
             }
         }

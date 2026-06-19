@@ -351,13 +351,6 @@ function appMarkup() {
             </div>
             <div class="module-section control-group compact-last">
               <div class="module-section-header">
-                <span class="module-section-title">Lossless Crosses</span>
-                <span id="val-crosses-lossless-state">OFF</span>
-              </div>
-              <button id="btn-crosses-lossless" class="compact-button">LOSSLESS OFF</button>
-            </div>
-            <div class="module-section control-group compact-last">
-              <div class="module-section-header">
                 <span class="module-section-title">Mono Test</span>
                 <span id="val-mono-state">OFF</span>
               </div>

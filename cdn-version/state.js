@@ -47,7 +47,6 @@ export const state = {
     },
     muteGap: 0,
     permanentCrosses: true,
-    crossesLossless: false,
     regrowthNum: 0,
     regrowthDen: 4,
     birthDecayRate: 0,

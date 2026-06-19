@@ -26,8 +26,6 @@ export class ToolsView extends BaseView {
             lifetimeCapGrid: this.query("#val-lifetime-cap-grid"),
             lifetimeCapNum: this.query("#val-lifetime-cap-num"),
             lifetimeCapDen: this.query("#val-lifetime-cap-den"),
-            crossesLosslessValue: this.query("#val-crosses-lossless-state"),
-            crossesLosslessButton: this.query("#btn-crosses-lossless"),
             monoValue: this.query("#val-mono-state"),
             monoButton: this.query("#btn-mono-toggle"),
             clearButton: this.query("#btn-clear"),
@@ -52,7 +50,6 @@ export class ToolsView extends BaseView {
         this.query("#lifetime-cap-num-dec").addEventListener("click", () => this.callbacks.onLifetimeCapChange("lifetimeCapNum", -1));
         this.query("#lifetime-cap-den-inc").addEventListener("click", () => this.callbacks.onLifetimeCapChange("lifetimeCapDen", 1));
         this.query("#lifetime-cap-den-dec").addEventListener("click", () => this.callbacks.onLifetimeCapChange("lifetimeCapDen", -1));
-        this.refs.crossesLosslessButton.addEventListener("click", () => this.callbacks.onToggleCrossesLossless());
         this.refs.monoButton.addEventListener("click", () => this.callbacks.onToggleMono());
         this.refs.clearButton.addEventListener("click", () => this.callbacks.onClear());
         this.refs.fillButton.addEventListener("click", () => this.callbacks.onFill());
@@ -67,7 +64,6 @@ export class ToolsView extends BaseView {
             state.birthDecayRate !== prevState.birthDecayRate ||
             state.lifetimeCapNum !== prevState.lifetimeCapNum ||
             state.lifetimeCapDen !== prevState.lifetimeCapDen ||
-            state.crossesLossless !== prevState.crossesLossless ||
             state.midi.monophonic !== prevState.midi.monophonic;
     }
 
@@ -93,9 +89,6 @@ export class ToolsView extends BaseView {
         this.refs.lifetimeCapDen.textContent = String(state.lifetimeCapDen);
         this.refs.lifetimeCapDisplay.textContent = `${state.lifetimeCapNum} / ${state.lifetimeCapDen}`;
         this.refs.lifetimeCapGrid.textContent = quantizedLabel(state.lifetimeCapNum, state.lifetimeCapDen);
-
-        this.refs.crossesLosslessValue.textContent = state.crossesLossless ? "ON" : "OFF";
-        setToggleState(this.refs.crossesLosslessButton, state.crossesLossless, "LOSSLESS ON", "LOSSLESS OFF");
 
         this.refs.monoValue.textContent = state.midi.monophonic ? "ON" : "OFF";
         setToggleState(this.refs.monoButton, state.midi.monophonic, "MONO ON", "MONO OFF");

@@ -47,7 +47,6 @@ function snapshot() {
         offsetH: engine.offsetH,
         muteGap: engine.muteGap,
         permanentCrosses: engine.permanentCrosses,
-        crossesLossless: engine.crossesLossless,
         regrowthNum: engine.regrowthNum,
         regrowthDen: engine.regrowthDen,
         birthDecayRate: engine.birthDecayRate,
@@ -80,7 +79,6 @@ function syncFromState(nextState) {
     engine.setOffsets(workerState.grid.offV, workerState.grid.offH);
     engine.setMuteGap(workerState.muteGap);
     engine.setPermanentCrosses(workerState.permanentCrosses);
-    engine.setCrossesLossless(workerState.crossesLossless);
     engine.setRegrowth(workerState.regrowthNum, workerState.regrowthDen);
     engine.setBirthDecayRate(workerState.birthDecayRate);
     engine.setLifetimeCap(workerState.lifetimeCapNum, workerState.lifetimeCapDen);
@@ -132,9 +130,6 @@ function handleCall(message) {
                     break;
                 case "setPermanentCrosses":
                     engine.setPermanentCrosses(payload.value);
-                    break;
-                case "setCrossesLossless":
-                    engine.setCrossesLossless(payload.value);
                     break;
                 case "setRegrowth":
                     engine.setRegrowth(payload.num, payload.den);

@@ -9,11 +9,16 @@ import { createUI } from "./ui.js";
 const root = document.getElementById("app");
 const midi = new MidiOutputManager(state, handleMidiTopologyChange);
 let loopId = null;
+let clockSendLoopId = null;
+let clockSendNeedsStart = false;
 let clockReceiver = null;
 let initializationPromise = null;
+let webMidiToToneOffsetSeconds = null;
 
 const engine = new PhysicsEngineAdapter(state);
 const eventScheduler = new EventScheduler();
+let canvasDirty = true;
+let redrawScheduled = false;
 const timingDiagnostics = {
     stepsProcessed: 0,
     noteEventsEmitted: 0,
@@ -55,6 +60,8 @@ const ui = createUI(root, {
     onToggleRegrowth: handleToggleRegrowth,
     onBirthDecayChange: handleBirthDecayChange,
     onLifetimeCapChange: handleLifetimeCapChange,
+    onToggleCrossesLossless: handleToggleCrossesLossless,
+    onDecayCurveShapeChange: handleDecayCurveShapeChange,
     onToggleMono: handleToggleMono,
     onClear: handleClear,
     onFill: handleFill,
@@ -121,10 +128,34 @@ function resizeCanvas() {
     }
 }
 
-function drawLoop() {
+function performCanvasRedraw() {
+    redrawScheduled = false;
+    if (!canvasDirty) {
+        return;
+    }
+
     resizeCanvas();
     renderer.draw();
-    requestAnimationFrame(drawLoop);
+    canvasDirty = false;
+}
+
+function scheduleCanvasRedraw() {
+    if (redrawScheduled) {
+        return;
+    }
+    redrawScheduled = true;
+    requestAnimationFrame(performCanvasRedraw);
+}
+
+function requestCanvasRender() {
+    canvasDirty = true;
+    scheduleCanvasRedraw();
+}
+
+function requestMusicalCanvasRender(time) {
+    Tone.Draw.schedule(() => {
+        requestCanvasRender();
+    }, time);
 }
 
 function setPlaying(nextPlaying) {
@@ -149,16 +180,67 @@ function ensureTransportLoop() {
     }
 
     loopId = Tone.Transport.scheduleRepeat((time) => {
-        const stepResult = runEngineStep(time);
-        if (state.midi.clock.sendEnabled) {
-            MidiClockManager.sendTick(
-                midi.getSelectedOutput(),
-                time,
-                Tone.Transport.bpm.value,
-                stepResult.pulseCount === 1
-            );
-        }
+        runEngineStep(time);
     }, "16n");
+}
+
+function stopClockSendLoop() {
+    if (clockSendLoopId !== null) {
+        Tone.Transport.clear(clockSendLoopId);
+        clockSendLoopId = null;
+    }
+    clockSendNeedsStart = false;
+}
+
+function ensureClockSendLoop() {
+    if (!state.midi.clock.sendEnabled || state.midi.clock.receiveEnabled) {
+        stopClockSendLoop();
+        return;
+    }
+
+    if (clockSendLoopId !== null) {
+        return;
+    }
+
+    clockSendNeedsStart = true;
+    clockSendLoopId = Tone.Transport.scheduleRepeat((time) => {
+        const output = midi.getSelectedOutput();
+        if (!output) return;
+
+        MidiClockManager.sendPulse(output, time, clockSendNeedsStart);
+        if (clockSendNeedsStart) {
+            clockSendNeedsStart = false;
+        }
+    }, "8i");
+}
+
+function calibrateWebMidiToTone() {
+    // Compute a stable offset between WebMidi timestamps (performance.now() in ms)
+    // and Tone.js AudioContext time (seconds). Both clocks are monotonic but have
+    // different epochs; this offset bridges them so incoming clock pulse timestamps
+    // can be mapped directly to Tone schedule times.
+    webMidiToToneOffsetSeconds = Tone.immediate() - performance.now() / 1000;
+}
+
+function webMidiTimestampToToneTime(timestampMs) {
+    if (webMidiToToneOffsetSeconds === null) {
+        calibrateWebMidiToTone();
+    }
+    return webMidiToToneOffsetSeconds + timestampMs / 1000;
+}
+
+function runExternalClockTick(clockTick) {
+    if (!state.playing) {
+        return;
+    }
+
+    if (clockTick.clockCount % 6 !== 0) {
+        return;
+    }
+
+    const derivedTime = webMidiTimestampToToneTime(clockTick.timestamp);
+    const stepTime = Math.max(Tone.immediate(), derivedTime);
+    runEngineStep(stepTime);
 }
 
 function flushScheduledEvents(time) {
@@ -226,6 +308,7 @@ function runEngineStep(time) {
         timingDiagnostics.lastStepDurationMs
     );
     maybeLogTimingDiagnostics();
+    requestMusicalCanvasRender(time);
     return stepResult;
 }
 
@@ -236,35 +319,30 @@ function hasAttachedClockInput() {
 function attachClockReceiver() {
     if (!clockReceiver) {
         clockReceiver = new MidiClockManager.Receiver(
-            () => {
-                // Milestone-one external clock mode:
-                // external ticks are used for tempo-follow only;
-                // Tone transport remains the note scheduler.
+            (clockTick) => {
+                runExternalClockTick(clockTick);
             },
             () => {
+                calibrateWebMidiToTone();
                 engine.resetTimingState();
                 eventScheduler.clear();
-                ensureTransportLoop();
-                Tone.Transport.start();
                 update((draft) => {
                     draft.playing = true;
                     draft.waitingForExternalClock = false;
                 });
             },
             () => {
-                Tone.Transport.stop();
                 midi.stopAll();
                 eventScheduler.clear();
                 update((draft) => {
                     draft.playing = false;
-                    draft.waitingForExternalClock = false;
+                    draft.waitingForExternalClock = true;
                 });
             },
             (bpm) => {
                 update((draft) => {
                     draft.bpm = bpm;
                 });
-                Tone.Transport.bpm.value = bpm;
             }
         );
     }
@@ -314,9 +392,9 @@ function handleMidiTopologyChange() {
         return;
     }
 
-    if (Tone.Transport.state === "started") {
+    if (state.waitingForExternalClock || state.playing) {
         const attached = attachClockReceiver();
-        setClockWaiting(attached);
+        setClockWaiting(attached && !state.playing);
     }
 
     midi.sendConfiguredCCs(true);
@@ -330,9 +408,12 @@ function startTransport() {
 
     engine.resetTimingState();
     eventScheduler.clear();
-    ensureTransportLoop();
 
     if (state.midi.clock.receiveEnabled) {
+        stopInternalLoop();
+        stopClockSendLoop();
+        Tone.Transport.stop();
+
         if (!state.midi.clock.receiveInputId) {
             setClockWaiting(false);
             render();
@@ -341,27 +422,31 @@ function startTransport() {
 
         const attached = attachClockReceiver();
         setClockWaiting(attached);
-        update((draft) => {
-            draft.playing = false;
-        });
-        Tone.Transport.stop();
+        if (!attached) {
+            update((draft) => {
+                draft.playing = false;
+            });
+        }
         return;
     }
 
     detachClockReceiver();
+    ensureTransportLoop();
+    ensureClockSendLoop();
     Tone.Transport.start();
     setPlaying(true);
 }
 
 function stopTransport() {
     stopInternalLoop();
+    stopClockSendLoop();
     detachClockReceiver();
     Tone.Transport.stop();
     engine.stop();
     eventScheduler.clear();
     midi.stopAll();
 
-    if (state.midi.clock.sendEnabled) {
+    if (state.midi.clock.sendEnabled && !state.midi.clock.receiveEnabled) {
         MidiClockManager.sendStop(midi.getSelectedOutput());
     }
 
@@ -433,6 +518,7 @@ function handleGridChange(nextGrid) {
         draft.grid.offH = nextGrid.offH;
     });
     void syncEngineFromState();
+    requestCanvasRender();
     render();
 }
 
@@ -445,6 +531,7 @@ function updateEmitterAt(index, patch) {
         Object.assign(target, patch);
     });
     void engine.updateEmitter(index, patch);
+    requestCanvasRender();
     render();
 }
 
@@ -487,16 +574,28 @@ async function handleClockInputChange(inputId) {
     if (state.waitingForExternalClock || state.playing) {
         detachClockReceiver();
         if (state.midi.clock.receiveEnabled) {
-            attachClockReceiver();
+            const attached = attachClockReceiver();
+            setClockWaiting(attached && !state.playing);
         }
     }
     render();
 }
 
 function handleToggleClockSend() {
+    const enableSend = !state.midi.clock.sendEnabled;
     update((draft) => {
-        draft.midi.clock.sendEnabled = !draft.midi.clock.sendEnabled;
+        draft.midi.clock.sendEnabled = enableSend;
     });
+
+    if (state.playing && !state.midi.clock.receiveEnabled) {
+        if (enableSend) {
+            ensureClockSendLoop();
+        } else {
+            stopClockSendLoop();
+            MidiClockManager.sendStop(midi.getSelectedOutput());
+        }
+    }
+
     render();
 }
 
@@ -514,9 +613,16 @@ function handleToggleClockReceive() {
         draft.waitingForExternalClock = false;
     });
 
-    if (!shouldEnable) {
+    if (shouldEnable) {
+        stopClockSendLoop();
+    } else {
         detachClockReceiver();
         setClockWaiting(false);
+        if (state.playing) {
+            ensureTransportLoop();
+            ensureClockSendLoop();
+            Tone.Transport.start();
+        }
     }
 
     render();
@@ -588,6 +694,7 @@ function handleMuteGapChange(value) {
         draft.muteGap = value;
     });
     void engine.setMuteGap(state.muteGap);
+    requestCanvasRender();
     render();
 }
 
@@ -596,6 +703,7 @@ function handleToggleCrossMode() {
         draft.permanentCrosses = !draft.permanentCrosses;
     });
     void engine.setPermanentCrosses(state.permanentCrosses);
+    requestCanvasRender();
     render();
 }
 
@@ -646,6 +754,7 @@ function handleRegrowthChange(key, delta) {
         draft[key] = clamp(draft[key] + delta, min, 16);
     });
     void engine.setRegrowth(state.regrowthNum, state.regrowthDen);
+    requestCanvasRender();
     render();
 }
 
@@ -659,6 +768,7 @@ function handleToggleRegrowth() {
         }
     });
     void engine.setRegrowth(state.regrowthNum, state.regrowthDen);
+    requestCanvasRender();
     render();
 }
 
@@ -667,6 +777,7 @@ function handleBirthDecayChange(value) {
         draft.birthDecayRate = sliderToBirthDecay(value);
     });
     void engine.setBirthDecayRate(state.birthDecayRate);
+    requestCanvasRender();
     render();
 }
 
@@ -675,6 +786,24 @@ function handleLifetimeCapChange(key, delta) {
         draft[key] = clamp(draft[key] + delta, 1, 16);
     });
     void engine.setLifetimeCap(state.lifetimeCapNum, state.lifetimeCapDen);
+    requestCanvasRender();
+    render();
+}
+
+function handleToggleCrossesLossless() {
+    update((draft) => {
+        draft.crossesLossless = !draft.crossesLossless;
+    });
+    void engine.setCrossesLossless(state.crossesLossless);
+    requestCanvasRender();
+    render();
+}
+
+function handleDecayCurveShapeChange(value) {
+    update((draft) => {
+        draft.decayCurveShape = value;
+    });
+    void engine.setDecayCurveShape(state.decayCurveShape);
     render();
 }
 
@@ -690,22 +819,26 @@ function handleToggleMono() {
 
 function handleClear() {
     void engine.resetSystem();
+    requestCanvasRender();
     render();
 }
 
 function handleFill() {
     void engine.fillGrid();
+    requestCanvasRender();
     render();
 }
 
 function handleCanvasPrimary(event) {
     void engine.clickGrid(event.clientX, event.clientY, "left", canvas);
+    requestCanvasRender();
     render();
 }
 
 function handleCanvasSecondary(event) {
-    void engine.clickGrid(event.clientX, event.clientY, "right", canvas);
-    render();
+    // Right-click cross editing intentionally disabled in rescue patch.
+    // Context-menu suppression is still handled in CanvasView.
+    void event;
 }
 
 function bindGlobalEvents() {
@@ -714,11 +847,12 @@ function bindGlobalEvents() {
     });
 
     window.addEventListener("resize", () => {
-        resizeCanvas();
+        requestCanvasRender();
     });
 }
 
 subscribe(() => {
+    requestCanvasRender();
     render();
 });
 
@@ -729,8 +863,7 @@ async function initializeApp() {
     bindInteractionBootstrap();
     render();
     applyLayoutMode();
-    resizeCanvas();
-    drawLoop();
+    requestCanvasRender();
 }
 
 initializeApp().catch((error) => {

@@ -13,17 +13,18 @@ export const state = {
         availableOutputs: [],
         availableInputs: [],
         monophonic: false,
-        outputOverrides: { kick: null, hat: null, strings: null, dots: null },
-        channels: { kick: 9, hat: 9, strings: 0, dots: 1 },
-        velocities: { kick: 100, hat: 70, strings: 90, dots: 90 },
-        noteMap: { kick: 36, hat: 42 },
+        outputOverrides: { kick: null, snare: null, hat: null, strings: null, dots: null },
+        channels: { kick: 9, snare: 9, hat: 9, strings: 0, dots: 1 },
+        velocities: { kick: 100, snare: 95, hat: 70, strings: 90, dots: 90 },
+        noteMap: { kick: 36, snare: 38, hat: 42 },
         durations: {
             kick: { num: 1, den: 8 },
+            snare: { num: 1, den: 16 },
             hat: { num: 1, den: 16 },
             strings: { num: 1, den: 16 },
             dots: { num: 1, den: 16 }
         },
-        polyphony: { kick: 4, hat: 8, strings: 8, dots: 16 },
+        polyphony: { kick: 4, snare: 8, hat: 8, strings: 8, dots: 16 },
         ccAssignments: {
             strings: { resonance: null, dampening: null, pluck: null },
             dots: { attack: null, decay: null }
@@ -47,12 +48,12 @@ export const state = {
     },
     muteGap: 0,
     permanentCrosses: true,
-    crossesLossless: false,
     regrowthNum: 0,
     regrowthDen: 4,
     birthDecayRate: 0,
     lifetimeCapNum: 1,
-    lifetimeCapDen: 2
+    lifetimeCapDen: 2,
+    decayCurveShape: 0
 };
 
 const listeners = new Set();

@@ -1,4 +1,4 @@
-export const MIDI_FAMILIES = ["kick", "hat", "strings", "dots"];
+export const MIDI_FAMILIES = ["kick", "snare", "hat", "strings", "dots"];
 export const DIRECTION_ORDER = ["DR", "DL", "UR", "UL"];
 
 export function clamp(value, min, max) {
@@ -38,8 +38,24 @@ export function resolveFamilyOutputId(defaultOutputId, outputOverrides, family, 
     return null;
 }
 
-export function pruneExpiredVoices(activeVoices, nowMs) {
-    return (activeVoices || []).filter((voice) => (voice.endTimeMs || 0) > nowMs);
+function resolveVoiceEndTimeSeconds(voice) {
+    if (voice?.endTime != null) {
+        return voice.endTime;
+    }
+    if (voice?.endTimeMs != null) {
+        return voice.endTimeMs / 1000;
+    }
+    // No end time recorded; treat as indefinitely active.
+    return Infinity;
+}
+
+export function pruneExpiredVoices(activeVoices, nowTimeSeconds) {
+    if (!Number.isFinite(nowTimeSeconds)) {
+        throw new TypeError("pruneExpiredVoices requires nowTimeSeconds to be a finite Tone time in seconds");
+    }
+    return (activeVoices || []).filter((voice) => {
+        return resolveVoiceEndTimeSeconds(voice) > nowTimeSeconds;
+    });
 }
 
 export function pickOldestVoice(activeVoices, limit) {

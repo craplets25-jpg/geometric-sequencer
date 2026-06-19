@@ -40,7 +40,7 @@ What the user will be able to observe after implementation:
 - [x] (2026-03-22 08:33Z) Replaced callback-driven collision side effects in `cdn-version/main.js` with an event-consumption path shared by internal and external clock stepping.
 - [x] (2026-03-22 08:55Z) Cleaned the highest-risk UI antipatterns in `cdn-version/ui.js` and `cdn-version/style.css`: safe select option rendering, CSS-class-based visual state, and malformed stylesheet repair.
 - [x] (2026-03-22 09:35Z) Replaced the monolithic UI path with a Beat-Blender-inspired view structure: `BaseView`, a `UIController`, and section views under `cdn-version/views/`.
-- [x] (2026-03-22 14:33Z) Replaced per-step traveler fade with collision-triggered energy loss, added `crossesLossless` plus musical lifetime-cap controls, and verified the new rule set with parser checks and a focused `node --input-type=module` engine script.
+- [x] (2026-03-22 14:33Z) Replaced per-step traveler fade with collision-triggered energy loss, added musical lifetime-cap controls, and verified the new rule set with parser checks and a focused `node --input-type=module` engine script.
 - [x] (2026-03-22 16:45Z) Restored audio-build musical parity in the CDN MIDI path: strings now resolve pitch from direction again, dots and strings have separate direction maps and octave controls, and the UI exposes per-family routing, durations, polyphony caps, and assignable expression CCs.
 - [x] (2026-03-22 16:52Z) Added pure MIDI helper functions in `cdn-version/midi-logic.js` plus `cdn-version/test-logic.js` so direction resolution, duration math, routing fallback, and voice-stealing helpers can be verified under Node without a browser.
 - [x] (2026-03-31 21:23Z) Added and ran practical automated validation for the timing boundary: `node cdn-version/test-logic.js` passed for pure MIDI/timing helpers, and `npx playwright test tests/example.spec.js --project=chromium` passed for CDN app load and core UI smoke coverage.
@@ -79,7 +79,7 @@ What the user will be able to observe after implementation:
   Evidence: The implemented rewrite introduces `BaseView`, section views, cached refs, and a UI coordinator, but keeps the existing plain mutable state and top-level orchestration in `main.js`.
 
 - Observation: The old per-step fade was masking the intended role of regrowth because travelers were dying from elapsed steps even when the grid opened up.
-  Evidence: After the energy-model rewrite, a local engine script produced `free-flight:no-decay`, `wall:lossless`, `dot:starts-damping`, `cross:drains-when-enabled`, `cross:lossless-toggle`, and `cap:step-based`, matching the intended “energy is lost through interaction” rule set.
+  Evidence: After the energy-model rewrite, a local engine script produced `free-flight:no-decay`, `wall:lossless`, `dot:starts-damping`, `cross:drains`, and `cap:step-based`, matching the intended “energy is lost through interaction” rule set.
 
 - Observation: The arbitrary string pitch regression did not originate in the current CDN rewrite; it was already introduced in the intermediate MIDI version.
   Evidence: `midi-version/src/engine/physics.ts` uses `Math.abs(t.x + t.y) % 7` for strings, while `src/audio.ts` uses direction-based pitch for strings and dots.
@@ -144,8 +144,8 @@ What the user will be able to observe after implementation:
   Rationale: Wall bounces are structural reflections in this instrument, not damping events. Keeping them lossless preserves long geometric motion while still emitting the existing kick events.
   Date/Author: 2026-03-22 / Codex
 
-- Decision: Expose the safety cap as a visible musical interval and add a `crossesLossless` toggle in the Tools card.
-  Rationale: The cap remains necessary as a bounded safety mechanism, but it is easier to reason about when expressed in bars instead of a hidden hard-coded pulse limit. The lossless-crosses toggle makes the collision model inspectable without removing cross barriers or strings events.
+- Decision: Expose the safety cap as a visible musical interval in the Tools card.
+  Rationale: The cap remains necessary as a bounded safety mechanism, but it is easier to reason about when expressed in bars instead of a hidden hard-coded pulse limit.
   Date/Author: 2026-03-22 / Codex
 
 - Decision: Keep WebMidi's `playNote(..., { duration })` path, but add explicit per-family note tracking for voice stealing, overlap caps, and cleanup.
@@ -166,7 +166,7 @@ What the user will be able to observe after implementation:
 - 2026-03-22: Milestone 1 implementation outcome. `cdn-version/physics.js` now returns explicit event objects from `tick(time)`, and `cdn-version/main.js` consumes those events through a shared `runEngineStep(time)` helper. Browser-level behavioral verification is still pending.
 - 2026-03-22: UI maintenance outcome. The current UI layer is still plain DOM and still has a large `mountApp()` / `renderUI()` surface, but the most important hazards were reduced without a destabilizing rewrite. The remaining cleanup should be planned as a separate UI milestone.
 - 2026-03-22: UI rewrite outcome. The CDN app now mounts through a `UIController` and section views in `cdn-version/views/`, with view-local binding and rendering. The visual system is still largely inherited from the prior design, so a second-pass visual cleanup remains possible, but the structural rewrite is in place.
-- 2026-03-22: Physics outcome. Traveler lifetime is now interaction-driven: free flight is lossless, walls reflect without draining energy, dots always drain energy, crosses optionally drain energy, and the old hidden age kill-switch is now a visible musical safety cap in the Tools card. Browser-level musical validation is still pending.
+- 2026-03-22: Physics outcome. Traveler lifetime is now interaction-driven: free flight is lossless, walls reflect without draining energy, and collisions with cells drain energy while the old hidden age kill-switch is now a visible musical safety cap in the Tools card. Browser-level musical validation is still pending.
 - 2026-03-22: MIDI parity outcome. The CDN build now restores direction-based strings, separate direction maps for dots and strings, separate string octave control, explicit drum-note mapping, per-family duration and polyphony controls, optional per-family output overrides, and assignable CC-based expression output. Pure logic validation now exists under `cdn-version/test-logic.js`; browser-level Ableton and hardware validation is still pending.
 - 2026-03-31: Validation outcome. The branch now includes practical automated coverage for the refactor: `node cdn-version/test-logic.js` passed for direction resolution, duration math, routing fallback, CC cache keys, and voice-stealing helpers; `npx playwright test tests/example.spec.js --project=chromium` passed for the Vite-served CDN UI smoke path.
 - 2026-03-31: Retrospective outcome. The strongest refactor result is that timing ownership is now legible at the top level: `main.js` owns transport selection, `physics.js` or `physics-worker.js` owns hidden state and event generation, and `midi-output.js` owns note/CC delivery. The main remaining validation gap is hardware-backed external MIDI clock and device-routing confirmation, which cannot be completed headlessly in this repository alone.

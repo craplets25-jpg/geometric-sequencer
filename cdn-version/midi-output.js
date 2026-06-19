@@ -144,23 +144,12 @@ export class MidiOutputManager {
 
     clearActiveNotes() {
         MIDI_FAMILIES.forEach((family) => {
-            (this.activeNotes[family] || []).forEach((voice) => {
-                if (voice.timeoutId) {
-                    clearTimeout(voice.timeoutId);
-                }
-            });
             this.activeNotes[family] = [];
         });
     }
 
-    pruneActiveNotes(family) {
-        const nowMs = performance.now();
-        (this.activeNotes[family] || []).forEach((voice) => {
-            if ((voice.endTimeMs || 0) <= nowMs && voice.timeoutId) {
-                clearTimeout(voice.timeoutId);
-            }
-        });
-        this.activeNotes[family] = pruneExpiredVoices(this.activeNotes[family], nowMs);
+    pruneActiveNotes(family, nowToneTime = Tone.immediate()) {
+        this.activeNotes[family] = pruneExpiredVoices(this.activeNotes[family], nowToneTime);
     }
 
     stopSpecificNote(output, noteNum, channel, timestamp = WebMidi.time) {
@@ -179,9 +168,6 @@ export class MidiOutputManager {
     stopFamily(family) {
         const voices = this.activeNotes[family] || [];
         voices.forEach((voice) => {
-            if (voice.timeoutId) {
-                clearTimeout(voice.timeoutId);
-            }
             const output = this.getOutputById(voice.outputId);
             this.stopSpecificNote(output, voice.noteNum, voice.channel, WebMidi.time);
         });
@@ -224,6 +210,9 @@ export class MidiOutputManager {
         switch (type) {
             case "kick":
                 this.playFamilyNote("kick", this.state.midi.noteMap.kick, context.baseVelocity, time);
+                break;
+            case "snare":
+                this.playFamilyNote("snare", this.state.midi.noteMap.snare, context.baseVelocity, time);
                 break;
             case "hat":
                 this.playFamilyNote("hat", this.state.midi.noteMap.hat, context.baseVelocity, time);
@@ -285,6 +274,8 @@ export class MidiOutputManager {
         const limit = Math.max(1, Number(this.state.midi.polyphony?.[family] ?? 1));
         const velocitySetting = this.state.midi.velocities?.[family] ?? 90;
 
+        // baseVelocity currently comes from PhysicsEngine traveler-life mapping.
+        // This stage only applies per-family gain/ceiling from UI settings.
         const scaledVelocity = clamp(
             Math.round((baseVelocity || 100) * ((velocitySetting || 100) / 127)),
             1,
@@ -297,22 +288,19 @@ export class MidiOutputManager {
             const oldest = pickOldestVoice(this.activeNotes[family], limit);
             if (!oldest) break;
 
-            if (oldest.timeoutId) {
-                clearTimeout(oldest.timeoutId);
-            }
             const stolenOutput = this.getOutputById(oldest.outputId);
             this.stopSpecificNote(stolenOutput, oldest.noteNum, oldest.channel, WebMidi.time);
             this.activeNotes[family] = this.activeNotes[family].filter((voice) => voice !== oldest);
         }
 
         const durationSpec = this.state.midi.durations?.[family] || { num: 1, den: 16 };
-        const duration = durationFractionToMs(this.state.bpm, durationSpec.num, durationSpec.den);
-        const delayMs = Math.max(0, (time - Tone.immediate()) * 1000);
+        const durationMs = durationFractionToMs(this.state.bpm, durationSpec.num, durationSpec.den);
+        const durationSeconds = Math.max(0, durationMs / 1000);
         const when = toneTimeToWebMidiTime(time);
 
         output.playNote(noteNum, channel + 1, {
             time: when,
-            duration,
+            duration: durationMs,
             velocity: clamp(scaledVelocity / 127, 0.01, 1)
         });
 
@@ -321,12 +309,8 @@ export class MidiOutputManager {
             channel,
             outputId,
             sequence: ++this.voiceSequence,
-            endTimeMs: performance.now() + delayMs + duration
+            endTime: time + durationSeconds
         };
-
-        voice.timeoutId = setTimeout(() => {
-            this.activeNotes[family] = this.activeNotes[family].filter((trackedVoice) => trackedVoice !== voice);
-        }, Math.max(0, delayMs + duration + 5));
 
         this.activeNotes[family].push(voice);
     }

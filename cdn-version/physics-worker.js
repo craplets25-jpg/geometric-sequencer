@@ -47,12 +47,12 @@ function snapshot() {
         offsetH: engine.offsetH,
         muteGap: engine.muteGap,
         permanentCrosses: engine.permanentCrosses,
-        crossesLossless: engine.crossesLossless,
         regrowthNum: engine.regrowthNum,
         regrowthDen: engine.regrowthDen,
         birthDecayRate: engine.birthDecayRate,
         lifetimeCapNum: engine.lifetimeCapNum,
         lifetimeCapDen: engine.lifetimeCapDen,
+        decayCurveShape: engine.decayCurveShape,
         gridVersion: engine.gridVersion,
         pulseCount: engine.pulseCount,
         grid: Array.from(engine.grid),
@@ -80,10 +80,10 @@ function syncFromState(nextState) {
     engine.setOffsets(workerState.grid.offV, workerState.grid.offH);
     engine.setMuteGap(workerState.muteGap);
     engine.setPermanentCrosses(workerState.permanentCrosses);
-    engine.setCrossesLossless(workerState.crossesLossless);
     engine.setRegrowth(workerState.regrowthNum, workerState.regrowthDen);
     engine.setBirthDecayRate(workerState.birthDecayRate);
     engine.setLifetimeCap(workerState.lifetimeCapNum, workerState.lifetimeCapDen);
+    engine.setDecayCurveShape(workerState.decayCurveShape);
     workerState.emitters.forEach((emitter, index) => {
         engine.updateEmitter(index, emitter);
     });
@@ -133,9 +133,6 @@ function handleCall(message) {
                 case "setPermanentCrosses":
                     engine.setPermanentCrosses(payload.value);
                     break;
-                case "setCrossesLossless":
-                    engine.setCrossesLossless(payload.value);
-                    break;
                 case "setRegrowth":
                     engine.setRegrowth(payload.num, payload.den);
                     break;
@@ -144,6 +141,9 @@ function handleCall(message) {
                     break;
                 case "setLifetimeCap":
                     engine.setLifetimeCap(payload.num, payload.den);
+                    break;
+                case "setDecayCurveShape":
+                    engine.setDecayCurveShape(payload.value);
                     break;
                 case "tick":
                     result = engine.tick(payload.time);

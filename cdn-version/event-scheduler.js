@@ -4,31 +4,6 @@ export class EventScheduler {
         this.queueHead = 0;
     }
 
-    findInsertIndex(time) {
-        let low = this.queueHead;
-        let high = this.queue.length;
-
-        while (low < high) {
-            const mid = (low + high) >> 1;
-            if (this.queue[mid].time <= time) {
-                low = mid + 1;
-            } else {
-                high = mid;
-            }
-        }
-
-        return low;
-    }
-
-    primeFromStep(stepResult) {
-        if (!stepResult || !Array.isArray(stepResult.events) || stepResult.events.length === 0) {
-            return;
-        }
-
-        // Index of the logical front of the queue to avoid costly Array.shift() operations.
-        this.queueHead = 0;
-    }
-
     /**
      * Find the insertion index for a new event time so that the active window
      * of the queue (from queueHead to end) remains sorted by time.
@@ -81,7 +56,6 @@ export class EventScheduler {
 
     clear() {
         this.queue.length = 0;
-        this.queueHead = 0;
         this.queueHead = 0;
     }
 

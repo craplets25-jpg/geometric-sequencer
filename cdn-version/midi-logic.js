@@ -38,8 +38,13 @@ export function resolveFamilyOutputId(defaultOutputId, outputOverrides, family, 
     return null;
 }
 
-export function pruneExpiredVoices(activeVoices, nowMs) {
-    return (activeVoices || []).filter((voice) => (voice.endTimeMs || 0) > nowMs);
+export function pruneExpiredVoices(activeVoices, nowTime) {
+    return (activeVoices || []).filter((voice) => {
+        if (voice.endTime != null) {
+            return voice.endTime > nowTime;
+        }
+        return (voice.endTimeMs || 0) > nowTime;
+    });
 }
 
 export function pickOldestVoice(activeVoices, limit) {
